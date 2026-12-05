@@ -73,6 +73,9 @@ jobs:
           # Page images (logos, background) and font used by shell.html
           cp -r ../../soh/web/images ../../site/
           cp -r ../../soh/web/fonts ../../site/
+          cp ../../soh/web/manifest.webmanifest ../../soh/web/gamepad-menu.js ../../site/
+          # Offline play: each build gets its own cache name
+          sed "s/__SHIPWEB_VERSION__/${GITHUB_SHA::12}/" ../../soh/web/sw.js > ../../site/sw.js
           ls -la ../../site
 
       - uses: actions/upload-pages-artifact@v3
@@ -84,7 +87,16 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     steps:
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # GitHub Pages sometimes can't find the upload right away: wait and try once more
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

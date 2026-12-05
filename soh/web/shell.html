@@ -6,6 +6,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <title>ShipWeb</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="images/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="images/icons/icon-192.png">
+    <meta name="theme-color" content="#08110b">
+    <meta name="apple-mobile-web-app-title" content="ShipWeb">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <!-- Storybook serif for headings (falls back to Georgia if it can't load) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -637,11 +643,11 @@
         }
 
         /* Backup due: orange dot on "backup" (tab glows when the bar is hidden) */
-        #toolbar.backup-due #btn-backup {
+        #toolbar.backup-due #btn-saves {
             position: relative;
         }
 
-        #toolbar.backup-due #btn-backup::after {
+        #toolbar.backup-due #btn-saves::after {
             content: "";
             position: absolute;
             top: -2px;
@@ -804,6 +810,121 @@
         @media (prefers-reduced-motion: reduce) {
             .modal-content { animation: none; }
         }
+
+        /* ----- Save files pop-up (file select style) ----- */
+        #saves-modal .modal-content {
+            width: min(640px, 100%);
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%),
+                linear-gradient(to bottom, #0f2216, #08130c);
+            border: 2px solid var(--accent);
+            box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.35), inset 0 0 0 5px rgba(var(--accent-rgb), 0.35),
+                0 12px 28px rgba(var(--accent-rgb), 0.18);
+        }
+        .saves-title { text-align: center; letter-spacing: 0.08em; }
+        .save-cards { display: flex; flex-direction: column; gap: 10px; }
+        .save-card {
+            position: relative;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 4px 14px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: linear-gradient(to right, rgba(29, 79, 40, 0.75), rgba(17, 30, 22, 0.85));
+            border: 1px solid rgba(var(--accent-rgb), 0.55);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .save-card.empty { background: rgba(17, 30, 22, 0.55); border-style: dashed; color: var(--muted); }
+        .save-num {
+            grid-row: span 2;
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #f5dd8e, var(--accent) 55%, #8a6a1f);
+            color: var(--accent-text);
+            font-family: var(--heading-font);
+            font-size: 20px;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.35);
+        }
+        .save-card.empty .save-num { background: var(--track); color: var(--muted); box-shadow: none; }
+        .save-name { font-family: var(--heading-font); font-size: 19px; color: var(--text); letter-spacing: 0.06em; }
+        .save-tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.2);
+            color: var(--accent); font-size: 11px; font-family: inherit; letter-spacing: 0; vertical-align: middle; }
+        .save-hearts { display: flex; flex-wrap: wrap; gap: 2px; max-width: 230px; justify-self: end; }
+        .heart { position: relative; width: 14px; height: 13px; }
+        .heart::before { content: ""; position: absolute; inset: 0; background: var(--heart-fill, #e8434a);
+            clip-path: path("M7 13 L1.2 6.6 A3.6 3.6 0 0 1 7 2.1 A3.6 3.6 0 0 1 12.8 6.6 Z"); }
+        .heart.half::before { background: linear-gradient(90deg, #e8434a 50%, #3a1416 50%); }
+        .heart.empty::before { background: #3a1416; }
+        .save-card.defense .heart { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+        .save-stats { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+            color: var(--muted); font-size: 13px; }
+        .save-stats b { color: var(--text); font-weight: 600; }
+        .gem { display: inline-block; width: 9px; height: 13px; margin-right: 5px; vertical-align: -1px;
+            background: #4fcf62; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+        .quest { display: inline-flex; gap: 3px; align-items: center; }
+        .quest i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); opacity: 0.18;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+        .quest i.on { opacity: 1; box-shadow: 0 0 6px var(--c); }
+        .quest.stones i { border-radius: 2px; transform: rotate(45deg) scale(0.85); }
+        .save-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 4px; }
+        .save-btn {
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--accent);
+            background: linear-gradient(to bottom, #2f6b39, var(--green-dark));
+            color: var(--text);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .save-btn.primary { background: linear-gradient(to bottom, #f0cf6a, var(--accent)); color: var(--accent-text); }
+        .save-btn:hover { filter: brightness(1.12); }
+        .save-btn.small { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+        .save-btn.confirm { background: #8c2a1c; border-color: #ff9b7a; color: #fff; }
+        .saves-note { margin: 4px 0 10px; color: var(--muted); font-size: 12.5px; text-align: center; }
+        .saves-sub { margin-top: 14px !important; text-align: center; }
+        .save-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+        .save-history li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
+            background: rgba(17, 30, 22, 0.8); border: 1px solid rgba(var(--accent-rgb), 0.25); }
+        .save-history .when { min-width: 92px; color: var(--accent); font-weight: 600; font-size: 13px; }
+        .save-history .what { flex: 1; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+        .save-history .acts { display: flex; gap: 6px; }
+        .save-history li.empty { justify-content: center; color: var(--muted); font-size: 13px; }
+        .offline-info.ready { color: #7fd08a !important; }
+        .small-note { font-size: 0.85em; opacity: 0.8; }
+        @media (max-width: 520px), (max-height: 480px) {
+            .save-card { grid-template-columns: auto 1fr; padding: 8px 10px; }
+            .save-hearts { grid-column: 2; justify-self: start; }
+            .save-stats { grid-column: 1 / 3; }
+            .save-num { width: 34px; height: 34px; font-size: 16px; }
+            .save-history li { flex-wrap: wrap; }
+        }
+
+        /* ----- Controller menus ----- */
+        body.gp-nav :focus { outline: 3px solid #ffe27a !important; outline-offset: 3px;
+            box-shadow: 0 0 0 6px rgba(var(--accent-rgb), 0.35) !important; }
+        body.gp-nav { cursor: none; }
+        #toolbar:has(:focus) { opacity: 1; }
+        #gp-hint { position: fixed; left: 14px; bottom: 14px; z-index: 20000; display: flex; gap: 16px;
+            padding: 7px 16px; border-radius: 999px; background: rgba(var(--panel-rgb), 0.92);
+            border: 1px solid rgba(var(--accent-rgb), 0.6); color: var(--text); font-size: 14px;
+            pointer-events: none; white-space: nowrap; }
+        #gp-hint[hidden], #gp-hint [hidden] { display: none; }
+        #gp-hint b { display: inline-block; min-width: 22px; padding: 0 5px; margin-right: 4px; border-radius: 999px;
+            background: var(--accent); color: var(--accent-text); text-align: center; font-weight: bold; }
+
+        /* ----- Bigger text (TV mode) ----- */
+        html.big-ui .modal-content { zoom: 1.3; }
+        html.big-ui #toolbar { zoom: 1.35; }
+        html.big-ui #backup-nudge, html.big-ui #rom-setup { zoom: 1.25; }
+        html.big-ui #gp-hint { zoom: 1.4; }
+        @media (max-height: 560px) { html.big-ui .modal-content { zoom: 1.12; } html.big-ui #toolbar { zoom: 1.1; } }
 
         /* ----- Other Ports pop-up ----- */
         #ports-modal .modal-content {
@@ -1420,8 +1541,7 @@
             <button id="btn-menu" type="button">menu</button>
             <button id="btn-controls" type="button">controls</button>
             <button id="btn-other-ports" type="button"><span class="lbl-long">other </span>ports</button>
-            <button id="btn-backup" type="button">backup</button>
-            <button id="btn-load-backup" type="button">load<span class="lbl-long"> backup</span></button>
+            <button id="btn-saves" type="button">save<span class="lbl-long"> files</span></button>
             <button id="btn-touch" type="button"><span class="lbl-long">toggle </span>touch</button>
             <input id="backup-file" type="file" accept=".zip,application/zip" hidden>
             <button id="toolbar-toggle" type="button" aria-label="Hide top bar" title="Hide top bar"></button>
@@ -1453,12 +1573,19 @@
                         <p>Tap the pencil to move and resize the touch buttons, set the joystick dead zone, or turn on
                             the floating joystick and D-pad.</p>
                         <p>Keys and buttons can be changed in the game's menu.</p>
+                        <p>Controller in the page's menus: hold <strong>View</strong> (Back / Select) to open the top
+                            bar, then use the D-pad, <strong>A</strong> and <strong>B</strong>.</p>
+                        <p><a href="#" id="big-ui-link">Bigger text: off</a> <span class="small-note">(easier to read
+                            on a TV)</span></p>
                     </div>
                     <div>
                         <h3>Saves</h3>
-                        <p>Your progress is kept in this browser. Use "backup" to keep a copy or move it to another
-                            device, and "load backup" to bring one back.</p>
+                        <p>Your progress is kept in this browser. Open "save files" to see your files, back them up,
+                            load a backup, or go back to an earlier save.</p>
                         <p id="last-backup-info">Last backup: never</p>
+                        <p id="offline-info" class="offline-info">Offline play: getting ready…</p>
+                        <p id="install-info"><a href="#" id="install-link">Add to Home Screen</a>
+                            <span id="install-help"></span></p>
                     </div>
                     <div>
                         <h3>Credits</h3>
@@ -1470,6 +1597,24 @@
                         <p>This site's look and extras by NotAn127.</p>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Save files pop-up -->
+        <div id="saves-modal" class="modal">
+            <div class="modal-content saves-content" role="dialog" aria-label="Save files">
+                <button class="close-btn" type="button" aria-label="Close">&times;</button>
+                <h2 class="saves-title">Select a File</h2>
+                <div id="save-cards" class="save-cards"></div>
+                <div class="save-actions">
+                    <button id="saves-backup" type="button" class="save-btn primary">Back up all files</button>
+                    <button id="saves-load" type="button" class="save-btn">Load a backup</button>
+                </div>
+                <p id="saves-backup-info" class="saves-note"></p>
+                <h3 class="saves-sub">Save history</h3>
+                <p class="saves-note">Kept automatically while you play: the last 10 changes, in this browser. Going
+                    back puts a copy of your current files in this list first, so nothing is lost.</p>
+                <ul id="save-history" class="save-history"></ul>
             </div>
         </div>
 
@@ -2092,6 +2237,7 @@
         const controlsModal = document.getElementById("controls-modal");
         document.getElementById("btn-controls").addEventListener("click", () => {
             updateBackupStatus();
+            savesModal.classList.remove("open");
             controlsModal.classList.add("open");
         });
         controlsModal.querySelector(".close-btn").addEventListener("click", () => controlsModal.classList.remove("open"));
@@ -2110,6 +2256,7 @@
         }
         document.getElementById("btn-other-ports").addEventListener("click", () => {
             controlsModal.classList.remove("open");
+            savesModal.classList.remove("open");
             portsModal.classList.add("open");
         });
         portsModal.querySelector(".close-btn").addEventListener("click", closePorts);
@@ -2310,11 +2457,8 @@
             download();
         }
 
-        document.getElementById("btn-backup").addEventListener("click", backupData);
-
         // Load backup: same steps as the game's own Import Data
         const backupFileInput = document.getElementById("backup-file");
-        document.getElementById("btn-load-backup").addEventListener("click", () => backupFileInput.click());
         backupFileInput.addEventListener("change", async () => {
             const file = backupFileInput.files[0];
             backupFileInput.value = "";
@@ -2374,6 +2518,338 @@
         }
 
         backupNudge.addEventListener("click", backupData);
+
+        // ======================================================================
+        // Save files window: the three files at a glance, backups, and save history
+        // ======================================================================
+        const SAVE_DIR = DATA_DIR + "/Save";
+        const savesModal = document.getElementById("saves-modal");
+        const HISTORY_DB = "shipweb-save-history";
+        const HISTORY_MAX = 10;
+
+        // Player names use the game's own letter codes
+        function decodePlayerName(codes) {
+            return (codes || []).map((c) => {
+                if (c <= 9) return String(c);
+                if (c >= 0xab && c <= 0xc4) return String.fromCharCode(65 + c - 0xab);
+                if (c >= 0xc5 && c <= 0xde) return String.fromCharCode(97 + c - 0xc5);
+                if (c === 0xdf) return " ";
+                if (c === 0xe4) return "-";
+                if (c === 0xea) return ".";
+                return "?";
+            }).join("").trim() || "???";
+        }
+
+        function summarizeSave(bytes) {
+            try {
+                const save = JSON.parse(new TextDecoder().decode(bytes));
+                const d = save.sections.base.data;
+                const quest = d.inventory.questItems >>> 0;
+                return {
+                    name: decodePlayerName(d.playerName),
+                    hearts: Math.round(d.healthCapacity / 16),
+                    health: d.health / 16,
+                    rupees: d.rupees,
+                    tokens: d.inventory.gsTokens || 0,
+                    deaths: d.deaths || 0,
+                    medallions: [0, 1, 2, 3, 4, 5].map((bit) => !!(quest & (1 << bit))),
+                    stones: [0x12, 0x13, 0x14].map((bit) => !!(quest & (1 << bit))),
+                    defense: !!(d.isDoubleDefenseAcquired || d.doubleDefense),
+                    randomizer: !!save.sections.randomizer,
+                };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function readSaveFolder() {
+            const files = {};
+            try {
+                for (const name of FS.readdir(SAVE_DIR)) {
+                    if (name === "." || name === "..") continue;
+                    if (!FS.isDir(FS.stat(SAVE_DIR + "/" + name).mode)) files[name] = FS.readFile(SAVE_DIR + "/" + name);
+                }
+            } catch (e) {}
+            return files;
+        }
+
+        function summarizeFiles(files) {
+            return [1, 2, 3].map((n) => (files["file" + n + ".sav"] ? summarizeSave(files["file" + n + ".sav"]) : null));
+        }
+
+        function filesSignature(files) {
+            return Object.keys(files).sort().map((name) => name + ":" + crc32(files[name])).join("|");
+        }
+
+        const MEDALLION_COLORS = ["#4fcf62", "#ff5a3c", "#4aa8ff", "#ff9d2e", "#b56cff", "#ffe066"];
+        const STONE_COLORS = ["#4fcf62", "#ff4a5e", "#5ab8ff"];
+
+        function fileCard(n, info) {
+            const card = document.createElement("div");
+            card.className = "save-card" + (info ? "" : " empty") + (info && info.defense ? " defense" : "");
+            const num = '<div class="save-num">' + n + "</div>";
+            if (!info) {
+                card.innerHTML = num + '<div class="save-name">No file</div>' +
+                    '<div class="save-stats" style="grid-column:2/4">Start a new game on this file in the game.</div>';
+                return card;
+            }
+            let hearts = "";
+            for (let i = 0; i < info.hearts; i++) {
+                const left = info.health - i;
+                hearts += '<span class="heart' + (left >= 1 ? "" : left >= 0.5 ? " half" : " empty") + '"></span>';
+            }
+            const dots = (list, colors) => list.map((on, i) => '<i class="' + (on ? "on" : "") + '" style="--c:' + colors[i] + '"></i>').join("");
+            const name = document.createElement("div");
+            name.className = "save-name";
+            name.textContent = info.name;
+            if (info.randomizer) name.insertAdjacentHTML("beforeend", '<span class="save-tag">Randomizer</span>');
+            card.innerHTML = num;
+            card.appendChild(name);
+            card.insertAdjacentHTML("beforeend",
+                '<div class="save-hearts" aria-label="' + info.hearts + ' hearts">' + hearts + "</div>" +
+                '<div class="save-stats">' +
+                '<span><span class="gem"></span><b>' + info.rupees + "</b> rupees</span>" +
+                '<span class="quest stones" title="Spiritual Stones">' + dots(info.stones, STONE_COLORS) + "</span>" +
+                '<span class="quest" title="Medallions">' + dots(info.medallions, MEDALLION_COLORS) + "</span>" +
+                "<span><b>" + info.tokens + "</b> skulltula tokens</span>" +
+                "<span><b>" + info.deaths + "</b> " + (info.deaths === 1 ? "death" : "deaths") + "</span></div>");
+            return card;
+        }
+
+        function describeSummaries(summaries) {
+            const parts = summaries.map((info, i) => info
+                ? "File " + (i + 1) + ": " + info.name + " (" + info.hearts + " hearts, " +
+                  info.medallions.filter(Boolean).length + " medallions)"
+                : null).filter(Boolean);
+            return parts.length ? parts.join(" · ") : "No files";
+        }
+
+        function whenText(time) {
+            const then = new Date(time), now = new Date();
+            const clock = then.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            if (then.toDateString() === now.toDateString()) return "Today " + clock;
+            const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+            if (then.toDateString() === yesterday.toDateString()) return "Yesterday " + clock;
+            return then.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + clock;
+        }
+
+        // ----- History storage (its own IndexedDB database, separate from the game's) -----
+        function openHistory() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(HISTORY_DB, 1);
+                req.onupgradeneeded = () => req.result.createObjectStore("snaps", { keyPath: "time" });
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        function historyRequest(mode, work) {
+            return openHistory().then((db) => new Promise((resolve, reject) => {
+                const tx = db.transaction("snaps", mode);
+                const result = work(tx.objectStore("snaps"));
+                tx.oncomplete = () => { db.close(); resolve(result && "result" in result ? result.result : undefined); };
+                tx.onerror = () => { db.close(); reject(tx.error); };
+            }));
+        }
+        function listHistory() {
+            return historyRequest("readonly", (store) => store.getAll())
+                .then((all) => (all || []).sort((a, b) => b.time - a.time))
+                .catch(() => []);
+        }
+
+        let lastSnapshotSig = null;
+        let snapshotBusy = false;
+        function recordSaveSnapshot(force) {
+            if (snapshotBusy || typeof FS === "undefined" || !document.body.classList.contains("game-started")) {
+                return Promise.resolve(false);
+            }
+            const files = readSaveFolder();
+            if (!Object.keys(files).some((name) => /^file\d\.sav$/.test(name))) return Promise.resolve(false);
+            const sig = filesSignature(files);
+            snapshotBusy = true;
+            return listHistory().then((list) => {
+                if (lastSnapshotSig === null) lastSnapshotSig = list.length ? list[0].sig : "";
+                if (sig === lastSnapshotSig && !force) return false;
+                if (force && list.length && list[0].sig === sig) return false; // already the newest entry
+                const snap = { time: Date.now(), sig, files, summaries: summarizeFiles(files) };
+                return historyRequest("readwrite", (store) => {
+                    store.put(snap);
+                    list.slice(HISTORY_MAX - 1).forEach((old) => store.delete(old.time));
+                }).then(() => { lastSnapshotSig = sig; return true; });
+            }).catch((e) => { console.warn("Save history:", e); return false; })
+              .finally(() => { snapshotBusy = false; });
+        }
+        setInterval(() => { if (document.visibilityState === "visible") recordSaveSnapshot(); }, 20000);
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") recordSaveSnapshot(); });
+        window.addEventListener("pagehide", () => recordSaveSnapshot());
+
+        function downloadBlob(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        function restoreSnapshot(snap) {
+            recordSaveSnapshot(true).then(() => {
+                try {
+                    for (const name of Object.keys(readSaveFolder())) {
+                        if (/^file\d\.sav$/.test(name) && !snap.files[name]) FS.unlink(SAVE_DIR + "/" + name);
+                    }
+                    for (const name of Object.keys(snap.files)) FS.writeFile(SAVE_DIR + "/" + name, snap.files[name]);
+                } catch (e) {
+                    alert("Couldn't go back to that save: " + e);
+                    return;
+                }
+                lastSnapshotSig = snap.sig;
+                shipSaveData(() => location.reload());
+            });
+        }
+
+        // A button that needs a second press to do something that replaces files
+        function confirmButton(button, label, action) {
+            let armed = false, timer = null;
+            button.addEventListener("click", () => {
+                if (!armed) {
+                    armed = true;
+                    button.textContent = "Sure? Press again";
+                    button.classList.add("confirm");
+                    timer = setTimeout(() => { armed = false; button.textContent = label; button.classList.remove("confirm"); }, 4000);
+                    return;
+                }
+                clearTimeout(timer);
+                button.textContent = "Going back…";
+                button.disabled = true;
+                action();
+            });
+        }
+
+        function renderSavesWindow() {
+            const started = typeof FS !== "undefined" && document.body.classList.contains("game-started");
+            const files = started ? readSaveFolder() : {};
+            const cards = document.getElementById("save-cards");
+            cards.replaceChildren(...summarizeFiles(files).map((info, i) => fileCard(i + 1, info)));
+            if (!started) {
+                cards.replaceChildren(Object.assign(document.createElement("p"), {
+                    className: "saves-note", textContent: "Your files show up here once the game is running.",
+                }));
+            }
+            document.getElementById("saves-backup").disabled = !started;
+            document.getElementById("saves-load").disabled = !started;
+            document.getElementById("saves-backup-info").textContent = "Last backup: " + describeLastBackup() +
+                ". A backup has every file and your settings, and works with the game's own Import Data.";
+
+            const list = document.getElementById("save-history");
+            listHistory().then((snaps) => {
+                if (!snaps.length) {
+                    list.innerHTML = '<li class="empty">Nothing yet. Changes show up here a little after the game saves.</li>';
+                    return;
+                }
+                const currentSig = started ? filesSignature(files) : null;
+                list.replaceChildren(...snaps.map((snap) => {
+                    const item = document.createElement("li");
+                    item.innerHTML = '<span class="when"></span><span class="what"></span><span class="acts"></span>';
+                    item.querySelector(".when").textContent = whenText(snap.time);
+                    item.querySelector(".what").textContent = describeSummaries(snap.summaries);
+                    const acts = item.querySelector(".acts");
+                    if (snap.sig === currentSig) {
+                        acts.innerHTML = '<span class="small-note">Current</span>';
+                    } else if (started) {
+                        const back = Object.assign(document.createElement("button"), { type: "button", className: "save-btn small", textContent: "Go back" });
+                        confirmButton(back, "Go back", () => restoreSnapshot(snap));
+                        acts.appendChild(back);
+                    }
+                    const save = Object.assign(document.createElement("button"), { type: "button", className: "save-btn small", textContent: "Download", title: "Download these files as a backup" });
+                    save.addEventListener("click", () => {
+                        const zipFiles = Object.keys(snap.files).map((name) => ({ name: "Save/" + name, data: snap.files[name] }));
+                        downloadBlob(makeZip(zipFiles), "shipweb-saves-" + new Date(snap.time).toISOString().slice(0, 16).replace(/[T:]/g, "-") + ".zip");
+                    });
+                    acts.appendChild(save);
+                    return item;
+                }));
+            });
+        }
+
+        function openSavesWindow() {
+            controlsModal.classList.remove("open");
+            portsModal.classList.remove("open");
+            recordSaveSnapshot().then(renderSavesWindow);
+            renderSavesWindow();
+            savesModal.classList.add("open");
+        }
+        function closeSavesWindow() {
+            savesModal.classList.remove("open");
+            canvas.focus();
+        }
+        document.getElementById("btn-saves").addEventListener("click", () => {
+            if (savesModal.classList.contains("open")) closeSavesWindow(); else openSavesWindow();
+        });
+        savesModal.querySelector(".close-btn").addEventListener("click", closeSavesWindow);
+        savesModal.addEventListener("click", (e) => { if (e.target === savesModal) closeSavesWindow(); });
+        document.getElementById("saves-backup").addEventListener("click", () => { backupData(); setTimeout(renderSavesWindow, 500); });
+        document.getElementById("saves-load").addEventListener("click", () => backupFileInput.click());
+
+        // ======================================================================
+        // Offline play and Add to Home Screen
+        // ======================================================================
+        function updateOfflineInfo() {
+            const el = document.getElementById("offline-info");
+            if (!("serviceWorker" in navigator) || !window.caches) { el.textContent = "Offline play: not supported in this browser."; return; }
+            caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("shipweb-")).map((k) =>
+                caches.open(k).then((c) => c.match("soh.wasm")))))
+                .then((hits) => {
+                    const ready = hits.some(Boolean);
+                    el.textContent = ready ? "Offline play: ready ✓ The game works without internet."
+                                           : "Offline play: downloading the game for offline use…";
+                    el.classList.toggle("ready", ready);
+                    if (!ready) setTimeout(updateOfflineInfo, 5000);
+                }).catch(() => {});
+        }
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("sw.js").then(updateOfflineInfo)
+                    .catch((e) => {
+                        console.warn("Offline play unavailable:", e);
+                        document.getElementById("offline-info").textContent = "Offline play: not available here.";
+                    });
+            });
+        } else {
+            updateOfflineInfo();
+        }
+
+        const runningAsApp = (window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches ||
+            matchMedia("(display-mode: standalone)").matches)) || navigator.standalone === true;
+        let installPrompt = null;
+        window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
+        window.addEventListener("appinstalled", () => {
+            installPrompt = null;
+            document.getElementById("install-help").textContent = "Added! Open it from your home screen.";
+        });
+        document.getElementById("install-link").addEventListener("click", (e) => {
+            e.preventDefault();
+            const help = document.getElementById("install-help");
+            if (runningAsApp) { help.textContent = "You're already playing from the home screen."; return; }
+            if (installPrompt) {
+                installPrompt.prompt();
+                installPrompt.userChoice.then(() => { installPrompt = null; });
+                return;
+            }
+            help.textContent = isAppleMobile
+                ? 'In Safari, tap the Share button, then "Add to Home Screen".'
+                : 'Open your browser menu (⋮), then "Add to Home screen" or "Install app".';
+        });
+
+        document.getElementById("big-ui-link").addEventListener("click", (e) => {
+            e.preventDefault();
+            if (window.setBigUi) setBigUi(!isBigUi());
+            updateBigUiLink();
+        });
+        function updateBigUiLink() {
+            document.getElementById("big-ui-link").textContent = "Bigger text: " + (window.isBigUi && isBigUi() ? "on" : "off");
+        }
 
         // ======================================================================
         // Keep the screen awake while playing
@@ -2863,6 +3339,19 @@
         selectControl(null);
         setTouchControlsVisible(isTouchDevice);
     </script>
+    <script>
+        // Controller in the page's menus: hold View so a quick press still reaches the game
+        window.GamepadMenuConfig = {
+            holdToOpen: true,
+            layers: [{
+                find: () => (document.getElementById("loader").classList.contains("rom-setup") &&
+                    !document.getElementById("loader").classList.contains("hidden") ? document.getElementById("rom-setup") : null),
+                back: () => {},
+            }],
+        };
+    </script>
+    <script src="gamepad-menu.js"></script>
+    <script>updateBigUiLink();</script>
     {{{ SCRIPT }}}
 </body>
 </html>
