@@ -1,0 +1,3 @@
+# The page images here are part of the site (soh/.gitignore ignores images elsewhere)
+!*.png
+!*.jpg

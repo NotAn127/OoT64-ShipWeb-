@@ -70,6 +70,8 @@ jobs:
           cp soh.html ../../site/index.html
           cp soh.js soh.wasm soh.data extractor-worker.js soh-extractor.js soh-extractor.wasm ../../site/
           cp -r yml ../../site/
+          # Page images (logos, background) used by shell.html
+          cp -r ../../soh/web/images ../../site/
           ls -la ../../site
 
       - uses: actions/upload-pages-artifact@v3

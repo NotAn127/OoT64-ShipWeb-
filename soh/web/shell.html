@@ -6,15 +6,27 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <title>ShipWeb</title>
+    <!-- Storybook serif for headings (falls back to Georgia if it can't load) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap">
     <style>
         :root {
-            --bg: #07090f;
-            --card: #11151f;
-            --card-border: #232a3a;
-            --text: #e4e7ee;
-            --muted: #8d95a8;
-            --accent: #4a8fe7;
-            --accent-soft: rgba(74, 143, 231, 0.14);
+            /* Ocarina of Time theme: deep forest greens, Triforce gold, parchment text */
+            --bg: #08110b;
+            --card: #111e16;
+            --card-border: #6b5a2a;
+            --text: #f3ecd6;
+            --muted: #c2b693;
+            --accent: #d8b04a;
+            --accent-rgb: 216, 176, 74;
+            --accent-soft: rgba(216, 176, 74, 0.16);
+            --accent-text: #1d1505; /* text on gold */
+            --green: #3d9b4f;
+            --green-dark: #1d4f28;
+            --track: #24301f;
+            --panel-rgb: 10, 20, 13;
+            --heading-font: "Cinzel", Georgia, "Times New Roman", serif;
             --error: #ef6b6b;
             --warn: #ffae00;
         }
@@ -53,7 +65,7 @@
             padding: 16px;
             box-sizing: border-box;
             overflow-y: auto;
-            background: radial-gradient(ellipse at 50% 30%, #152038 0%, var(--bg) 70%);
+            background: var(--bg);
             transition: opacity 0.4s;
             -webkit-user-select: text;
             user-select: text;
@@ -64,10 +76,138 @@
             pointer-events: none;
         }
 
+        /* Keeps everything centred when it fits and scrollable when it doesn't
+           (plain centring would cut off the top on short screens) */
+        #loader::before,
+        #loader::after {
+            content: "";
+            flex: 1 0 0;
+        }
+
+        #loader {
+            justify-content: flex-start;
+        }
+
+        /* Blurred Hyrule Field (a pre-blurred copy of the picture), darkened so text reads well */
+        #loader-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background:
+                radial-gradient(ellipse at center, rgba(5, 12, 7, 0.55) 0%, rgba(5, 12, 7, 0.45) 50%, rgba(0, 0, 0, 0.78) 100%),
+                var(--bg) url(images/hyrule-blur.jpg) center / cover no-repeat;
+        }
+
+        /* Fairy lights drifting left to right */
+        #fairies {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .fairy-track {
+            position: absolute;
+            left: 0;
+            top: var(--lane);
+            animation: fairy-drift var(--dur) linear var(--delay) infinite;
+        }
+
+        @keyframes fairy-drift {
+            from { transform: translateX(-5vw); }
+            to   { transform: translateX(105vw); }
+        }
+
+        .fairy {
+            width: var(--size);
+            height: var(--size);
+            border-radius: 50%;
+            background: radial-gradient(circle, #fff 0%, var(--glow) 45%, transparent 72%);
+            box-shadow: 0 0 calc(var(--size) * 1.6) var(--glow);
+            opacity: 0.85;
+            animation:
+                fairy-bob var(--bob) ease-in-out var(--delay) infinite alternate,
+                fairy-twinkle 1.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes fairy-bob {
+            from { transform: translateY(-18px); }
+            to   { transform: translateY(18px); }
+        }
+
+        @keyframes fairy-twinkle {
+            from { opacity: 0.45; }
+            to   { opacity: 0.95; }
+        }
+
+        #loader-logo {
+            width: min(300px, 62vw, 34vh);
+            height: auto;
+            filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.7));
+            animation: logo-bob 3.6s ease-in-out infinite;
+        }
+
+        @keyframes logo-bob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        #loader-sublogo {
+            width: min(170px, 40vw, 18vh);
+            height: auto;
+            margin-top: -8px;
+            filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+        }
+
+        #loader h1,
+        #loader .subtitle,
+        #status {
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+        }
+
+        /* "ShipWeb" stays as a small title under the logos */
+        #loader h1 {
+            font-size: 18px;
+            color: var(--accent);
+            margin-top: -4px;
+        }
+
+        #loader-credits {
+            margin: 4px 0 0;
+            max-width: 520px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: rgba(243, 236, 214, 0.8);
+            text-align: center;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+        }
+
+        #loader-credits a,
+        .modal-content a {
+            color: #9be0a5;
+        }
+
+        /* While the ROM card is showing, the logos make room for it */
+        #loader.rom-setup #loader-logo { width: min(230px, 56vw, 24vh); }
+        #loader.rom-setup #loader-sublogo { width: min(140px, 36vw, 13vh); }
+
+        /* Short screens (phones sideways): smaller logos */
+        @media (max-height: 520px) {
+            #loader { gap: 8px; }
+            #loader-logo { width: min(200px, 30vh); }
+            #loader-sublogo { width: min(120px, 16vh); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #loader-logo, .fairy, .fairy-track { animation: none; }
+        }
+
         #loader h1 {
             margin: 0;
+            font-family: var(--heading-font);
             font-size: 24px;
-            font-weight: 600;
+            font-weight: 700;
             letter-spacing: 0.04em;
         }
 
@@ -82,14 +222,14 @@
             width: min(320px, 70vw);
             height: 6px;
             border-radius: 3px;
-            background: #1d2333;
+            background: var(--track);
             overflow: hidden;
         }
 
         #progress-bar {
             width: 0;
             height: 100%;
-            background: var(--accent);
+            background: linear-gradient(90deg, var(--green), var(--accent));
             transition: width 0.15s;
         }
 
@@ -112,7 +252,9 @@
             padding: 28px;
             border: 1px solid var(--card-border);
             border-radius: 14px;
-            background: var(--card);
+            background: rgba(var(--panel-rgb), 0.86);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
             font-size: 14px;
             line-height: 1.55;
@@ -129,8 +271,10 @@
 
         #rom-setup h2 {
             margin: 0 0 8px;
-            font-size: 18px;
-            font-weight: 600;
+            font-family: var(--heading-font);
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--accent);
         }
 
         #rom-setup p {
@@ -144,7 +288,7 @@
             align-items: center;
             gap: 10px;
             padding: 22px 16px;
-            border: 2px dashed var(--card-border);
+            border: 2px dashed rgba(var(--accent-rgb), 0.5);
             border-radius: 10px;
             text-align: center;
             transition: border-color 0.15s, background 0.15s;
@@ -156,11 +300,12 @@
         }
 
         #rom-pick {
-            padding: 10px 20px;
-            border: 0;
-            border-radius: 8px;
-            background: var(--accent);
-            color: #fff;
+            padding: 11px 24px;
+            border: 2px solid #f6dc8a;
+            border-radius: 10px;
+            background: linear-gradient(180deg, #f0cd63, #b88a22);
+            color: var(--accent-text);
+            box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.35);
             font: inherit;
             font-weight: 600;
             cursor: pointer;
@@ -178,7 +323,7 @@
         .rom-extensions code {
             padding: 1px 6px;
             border-radius: 4px;
-            background: #1d2333;
+            background: var(--track);
             color: var(--text);
         }
 
@@ -218,19 +363,60 @@
             height: 6px;
             margin: 12px 0 8px;
             border-radius: 3px;
-            background: #1d2333;
+            background: var(--track);
             overflow: hidden;
         }
 
         #rom-progress-bar {
             width: 0;
             height: 100%;
-            background: var(--accent);
+            background: linear-gradient(90deg, var(--green), var(--accent));
             transition: width 0.2s;
         }
 
         #rom-busy-note {
             font-size: 13px;
+        }
+
+        /* The gold cartridge: fades in and floats while the game is being prepared,
+           then fades away (growing a little) as the game starts */
+        #rom-cart {
+            width: min(130px, 30vw, 22vh);
+            margin: 0 auto 10px;
+            opacity: 0;
+            transform: translateY(16px) scale(0.85);
+            transition: opacity 0.7s ease-out, transform 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+        }
+
+        #rom-cart svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 16px rgba(var(--accent-rgb), 0.45));
+        }
+
+        #rom-setup.cart-in #rom-cart {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        #rom-setup.cart-in #rom-cart svg {
+            animation: cart-float 2.4s ease-in-out 0.6s infinite;
+        }
+
+        @keyframes cart-float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-7px) rotate(1.5deg); }
+        }
+
+        #rom-setup.cart-out #rom-cart {
+            opacity: 0;
+            transform: scale(1.15);
+            transition: opacity 0.7s ease-in, transform 0.7s ease-in;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #rom-setup.cart-in #rom-cart svg { animation: none; }
         }
 
         #rom-error {
@@ -291,9 +477,9 @@
             gap: clamp(4px, 1vmin, 8px);
             max-width: calc(100vw - 24px);
             padding: clamp(3px, 0.8vmin, 6px) clamp(5px, 1.2vmin, 10px);
-            background: rgba(7, 9, 15, 0.7);
-            border: 1px solid rgba(74, 143, 231, 0.3);
-            border-radius: 999px;
+            background: rgba(var(--panel-rgb), 0.7);
+            border: 1px solid rgba(var(--accent-rgb), 0.35);
+            border-radius: 14px;
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
             opacity: 0.3;
@@ -307,11 +493,11 @@
         }
 
         #toolbar button:not(#toolbar-toggle) {
-            background: linear-gradient(to bottom, #1d2a44, #141c2e);
+            background: linear-gradient(to bottom, #2f6b39, var(--green-dark));
             color: var(--text);
             border: 1px solid var(--accent);
             padding: clamp(3px, 0.7vmin, 6px) clamp(7px, 1.4vmin, 12px);
-            border-radius: 999px;
+            border-radius: 8px;
             cursor: pointer;
             font-family: inherit;
             font-weight: 600;
@@ -324,7 +510,7 @@
 
         #toolbar button:not(#toolbar-toggle):hover {
             background: var(--accent);
-            color: #fff;
+            color: var(--accent-text);
         }
 
         #toolbar button:not(#toolbar-toggle):active {
@@ -343,12 +529,40 @@
             padding: clamp(6px, 1vmin, 8px) clamp(9px, 1.6vmin, 14px);
         }
 
-        /* Narrow screens (phones held upright): labels may wrap */
+        /* Narrow screens (phones held upright): the buttons go on two rows so each
+           keeps its room and its label stays on one line */
         @media (max-width: 560px) {
+            #toolbar {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 5px;
+                padding: 5px;
+                box-sizing: border-box;
+                width: min(360px, calc(100vw - 24px));
+            }
+
             #toolbar button:not(#toolbar-toggle) {
-                white-space: normal;
-                padding-left: 6px;
-                padding-right: 6px;
+                flex: 1 1 calc(25% - 5px);
+                white-space: nowrap;
+                padding: 6px 4px;
+                font-size: min(var(--bar-font), 12px);
+            }
+
+            /* Keep clear of the pencil (edit touch layout) button in the top-right corner */
+            body:has(#touch-controls.visible) #toolbar {
+                left: calc(50% - 30px);
+                width: min(360px, calc(100vw - 90px));
+            }
+
+            /* Short labels ("ports", "load", "touch") so two rows are enough */
+            #toolbar .lbl-long {
+                display: none;
+            }
+
+            /* The reminder sits under the taller two-row bar */
+            #backup-nudge,
+            html.ios #backup-nudge {
+                top: calc(max(6px, env(safe-area-inset-top)) + 124px);
             }
         }
 
@@ -361,8 +575,8 @@
             width: 48px;
             height: 20px;
             padding: 0;
-            background: rgba(7, 9, 15, 0.7);
-            border: 1px solid rgba(74, 143, 231, 0.4);
+            background: rgba(var(--panel-rgb), 0.7);
+            border: 1px solid rgba(var(--accent-rgb), 0.4);
             border-top: none;
             border-radius: 0 0 12px 12px;
             cursor: pointer;
@@ -403,7 +617,7 @@
 
         #toolbar.collapsed #toolbar-toggle {
             top: calc(100% + max(16px, env(safe-area-inset-top) + 6px));
-            border-top: 1px solid rgba(74, 143, 231, 0.4);
+            border-top: 1px solid rgba(var(--accent-rgb), 0.4);
             border-radius: 12px;
         }
 
@@ -444,10 +658,10 @@
             z-index: 70;
             max-width: calc(100vw - 32px);
             padding: 8px 16px;
-            background: rgba(7, 9, 15, 0.9);
+            background: rgba(var(--panel-rgb), 0.9);
             color: #ffd27a;
             border: 1px solid var(--warn);
-            border-radius: 999px;
+            border-radius: 12px;
             font-family: inherit;
             font-size: clamp(11px, calc(1.6vmin + 5px), 15px);
             font-weight: 600;
@@ -495,13 +709,15 @@
             overflow-y: auto;
             padding: 22px 26px;
             box-sizing: border-box;
-            background: var(--card);
+            background:
+                linear-gradient(90deg, var(--green), var(--accent), var(--green)) top / 100% 4px no-repeat,
+                linear-gradient(to bottom, #16281c, #0c160f);
             border: 1px solid var(--card-border);
             border-radius: 16px;
             font-size: 14px;
             line-height: 1.5;
             animation: modal-pop 0.35s ease-out, modal-levitate 4s ease-in-out 0.35s infinite;
-            box-shadow: 0 12px 28px rgba(74, 143, 231, 0.22);
+            box-shadow: 0 12px 28px rgba(var(--accent-rgb), 0.18);
             -webkit-user-select: text;
             user-select: text;
         }
@@ -512,19 +728,22 @@
         }
 
         @keyframes modal-levitate {
-            0%, 100% { transform: translateY(0);    box-shadow: 0 12px 28px rgba(74, 143, 231, 0.22); }
-            50%      { transform: translateY(-7px); box-shadow: 0 22px 38px rgba(74, 143, 231, 0.12); }
+            0%, 100% { transform: translateY(0);    box-shadow: 0 12px 28px rgba(var(--accent-rgb), 0.22); }
+            50%      { transform: translateY(-7px); box-shadow: 0 22px 38px rgba(var(--accent-rgb), 0.12); }
         }
 
         .modal-content h2 {
             margin: 0 0 14px;
-            font-size: 19px;
+            font-family: var(--heading-font);
+            font-size: 22px;
+            color: var(--accent);
         }
 
         .modal-content h3 {
             margin: 0 0 8px;
-            font-size: 15px;
-            color: var(--accent);
+            font-family: var(--heading-font);
+            font-size: 16px;
+            color: #7fd08a;
         }
 
         .modal-grid {
@@ -552,7 +771,7 @@
             padding: 0 5px;
             border: 1px solid var(--card-border);
             border-radius: 4px;
-            background: #1d2333;
+            background: var(--track);
             color: var(--text);
             font-family: inherit;
             font-size: 12px;
@@ -577,6 +796,179 @@
 
         @media (prefers-reduced-motion: reduce) {
             .modal-content { animation: none; }
+        }
+
+        /* ----- Other Ports pop-up ----- */
+        #ports-modal .modal-content {
+            width: auto;
+            max-width: min(92vw, 460px);
+            text-align: center;
+        }
+
+        .port-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            width: min(290px, 70vw, 50vh);
+            min-height: 270px; /* room for three choices */
+            margin: 0 auto;
+            border-radius: 18px;
+            background: radial-gradient(circle at 50% 35%, #27456a 0%, #12223a 60%, #0a1322 100%);
+            border: 3px solid var(--accent);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            outline: none;
+            transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.25s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Grows when you point at it (or tab to it) */
+        .port-card:hover,
+        .port-card:focus-visible {
+            transform: scale(1.07);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(var(--accent-rgb), 0.75);
+        }
+
+        .port-card:active {
+            transform: scale(1.02);
+        }
+
+        .port-face {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 22px 18px 14px;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .port-logo-main {
+            width: 86%;
+            height: auto;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+        }
+
+        .port-subtitle {
+            margin-top: 10px;
+            font-family: var(--heading-font);
+            font-size: 15px;
+            color: var(--text);
+        }
+
+        .port-tap-hint {
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--accent);
+        }
+
+        .port-choices {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px;
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(0.95);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s 0.25s;
+        }
+
+        .port-card.choosing {
+            cursor: default;
+        }
+
+        .port-card.choosing .port-face {
+            opacity: 0.08;
+            transform: scale(0.96);
+        }
+
+        .port-card.choosing .port-choices {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s;
+        }
+
+        .port-choices-title {
+            font-family: var(--heading-font);
+            font-size: 18px;
+            color: var(--accent);
+            text-shadow: 0 2px 0 #000;
+        }
+
+        .modal-content .port-choice {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 84%;
+            padding: 7px 10px;
+            border-radius: 12px;
+            border: 2px solid #8a6a1c;
+            background: linear-gradient(180deg, #fff3cf, #ecd59a);
+            color: #3d2b04;
+            font-weight: 700;
+            font-size: 15px;
+            text-decoration: none;
+            box-shadow: 0 3px 0 #8a6a1c;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .port-choice small {
+            font-weight: 500;
+            font-size: 11px;
+            opacity: 0.75;
+        }
+
+        .modal-content .port-choice.primary {
+            border-color: #1d6b2b;
+            background: linear-gradient(180deg, #4cc764, #1f8f3a);
+            color: #fff;
+            box-shadow: 0 3px 0 #145a24;
+            text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+        }
+
+        .port-choice:hover,
+        .port-choice:focus-visible {
+            transform: translateY(-2px) scale(1.03);
+            outline: none;
+        }
+
+        .port-choice:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        .port-back {
+            border: none;
+            background: none;
+            color: var(--accent);
+            font: inherit;
+            font-size: 13px;
+            text-decoration: underline;
+            cursor: pointer;
+            padding: 2px 10px;
+        }
+
+        .port-credit {
+            max-width: 380px;
+            margin: 14px auto 0;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        @media (max-height: 500px) {
+            #ports-modal .modal-content { padding: 12px 18px; }
+            #ports-modal h2 { margin-bottom: 6px; font-size: 18px; }
+            .port-card { width: min(240px, 40vw); min-height: 200px; }
+            .port-choices-title { font-size: 15px; }
+            .modal-content .port-choice { padding: 3px 8px; font-size: 13px; }
+            .port-face { padding: 12px 14px 8px; }
+            .port-tap-hint { display: none; }
+            .port-choices { gap: 4px; padding: 8px; }
+            .port-credit { margin-top: 8px; font-size: 11px; }
         }
 
         /* ================================================================== */
@@ -660,8 +1052,8 @@
             left: calc((1 - var(--deadzone, 0)) * 50%);
             right: calc((1 - var(--deadzone, 0)) * 50%);
             border-radius: 50%;
-            border: 2px dashed rgba(74, 143, 231, 0.95);
-            background: rgba(74, 143, 231, 0.15);
+            border: 2px dashed rgba(var(--accent-rgb), 0.95);
+            background: rgba(var(--accent-rgb), 0.15);
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.2s ease, top 0.15s ease, bottom 0.15s ease, left 0.15s ease, right 0.15s ease;
@@ -708,6 +1100,11 @@
         .action-z { left: 34px;  bottom: 196px; width: 78px; height: 44px; }
         .action-l { left: 20px;  top: 78px;     width: 62px; height: 34px; }
         .action-r { right: 20px; top: 78px;     width: 78px; height: 42px; }
+
+        /* Phones held upright: the top bar is two rows there, so L and R start lower */
+        @media (max-width: 560px) and (orientation: portrait) {
+            .action-l, .action-r { top: 150px; }
+        }
 
         /* Optional D-pad (one draggable block) */
         #dpad {
@@ -884,9 +1281,9 @@
         }
 
         body.edit-mode-active #edit-layout-btn {
-            background-color: rgba(74, 143, 231, 0.3);
+            background-color: rgba(var(--accent-rgb), 0.3);
             border-color: var(--accent);
-            box-shadow: 0 0 12px rgba(74, 143, 231, 0.6);
+            box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6);
         }
 
         body.edit-mode-active #reset-layout-btn {
@@ -941,7 +1338,7 @@
             padding: 12px 18px;
             flex-direction: column;
             gap: 6px;
-            background: rgba(7, 9, 15, 0.85);
+            background: rgba(var(--panel-rgb), 0.85);
             border: 1px solid var(--accent);
             border-radius: 16px;
             color: var(--text);
@@ -1015,9 +1412,10 @@
             <button id="btn-fullscreen" type="button">fullscreen</button>
             <button id="btn-menu" type="button">menu</button>
             <button id="btn-controls" type="button">controls</button>
+            <button id="btn-other-ports" type="button"><span class="lbl-long">other </span>ports</button>
             <button id="btn-backup" type="button">backup</button>
-            <button id="btn-load-backup" type="button">load backup</button>
-            <button id="btn-touch" type="button">toggle touch</button>
+            <button id="btn-load-backup" type="button">load<span class="lbl-long"> backup</span></button>
+            <button id="btn-touch" type="button"><span class="lbl-long">toggle </span>touch</button>
             <input id="backup-file" type="file" accept=".zip,application/zip" hidden>
             <button id="toolbar-toggle" type="button" aria-label="Hide top bar" title="Hide top bar"></button>
         </div>
@@ -1055,7 +1453,49 @@
                             device, and "load backup" to bring one back.</p>
                         <p id="last-backup-info">Last backup: never</p>
                     </div>
+                    <div>
+                        <h3>Credits</h3>
+                        <p><a href="https://github.com/samfisher753/ShipWeb" target="_blank" rel="noopener">ShipWeb</a>,
+                            the web port, is made by samfisher753.</p>
+                        <p>It's built on <a href="https://github.com/HarbourMasters/Shipwright" target="_blank"
+                            rel="noopener">Ship of Harkinian</a> by HarbourMasters. Not affiliated with or endorsed by
+                            them.</p>
+                        <p>This site's look and extras by NotAn127.</p>
+                    </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Other Ports pop-up -->
+        <div id="ports-modal" class="modal">
+            <div class="modal-content ports-content" role="dialog" aria-label="Other ports">
+                <button class="close-btn" type="button" aria-label="Close">&times;</button>
+                <h2>Other Ports</h2>
+
+                <div class="port-card" id="port-sm64" tabindex="0" role="button"
+                     aria-label="Super Mario 64: choose a version">
+                    <div class="port-face">
+                        <img src="images/sm64-logo.png" class="port-logo-main" alt="Super Mario 64" draggable="false">
+                        <div class="port-subtitle">PC Port on the Web</div>
+                        <div class="port-tap-hint">Tap or click to play</div>
+                    </div>
+                    <div class="port-choices">
+                        <div class="port-choices-title">Super Mario 64</div>
+                        <a class="port-choice primary" href="https://notan127.github.io/SM64-PC-Port-WebGL/"
+                           target="_blank" rel="noopener">Play<small>NotAn127's version</small></a>
+                        <a class="port-choice" href="https://notan127.github.io/SM64-PC-Port-WebGL/classic/"
+                           target="_blank" rel="noopener">Classic port<small>older, simpler build</small></a>
+                        <a class="port-choice" href="https://augustberchelmann.com/mario/"
+                           target="_blank" rel="noopener">Original<small>augustberchelmann.com</small></a>
+                        <button type="button" class="port-back">Back</button>
+                    </div>
+                </div>
+
+                <p class="port-credit">
+                    Super Mario 64 PC port by the <a href="https://github.com/sm64-port/sm64-port" target="_blank"
+                    rel="noopener">sm64-port team</a>; web build originally from augustberchelmann.com.
+                    You'll need your own Super Mario 64 ROM.
+                </p>
             </div>
         </div>
 
@@ -1114,6 +1554,12 @@
     </div>
 
     <div id="loader">
+        <!-- Blurred Hyrule Field and drifting fairy lights behind everything -->
+        <div id="loader-bg" aria-hidden="true"></div>
+        <div id="fairies" aria-hidden="true"></div>
+
+        <img id="loader-logo" src="images/zelda-logo.png" alt="The Legend of Zelda: Ocarina of Time" draggable="false">
+        <img id="loader-sublogo" src="images/soh-logo.png" alt="Ship of Harkinian" draggable="false">
         <h1>ShipWeb</h1>
         <div class="subtitle">Unofficial web port of Ship of Harkinian</div>
         <div id="progress"><div id="progress-bar"></div></div>
@@ -1141,6 +1587,41 @@
             </details>
 
             <div id="rom-busy">
+                <!-- Gold cartridge: appears once the ROM checks out, fades away as the game starts -->
+                <div id="rom-cart" aria-hidden="true">
+                    <svg viewBox="0 0 150 166" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="oot-cart-front" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0" stop-color="#a77d22"/>
+                                <stop offset="0.15" stop-color="#ecc75c"/>
+                                <stop offset="0.5" stop-color="#f7db82"/>
+                                <stop offset="0.85" stop-color="#e2bb4e"/>
+                                <stop offset="1" stop-color="#a07820"/>
+                            </linearGradient>
+                            <clipPath id="oot-cart-label">
+                                <rect x="20" y="44" width="96" height="67" rx="7"/>
+                            </clipPath>
+                        </defs>
+                        <rect x="16" y="4" width="128" height="148" rx="22" fill="#7d5e18"/>
+                        <rect x="16" y="4" width="128" height="20" rx="10" fill="#f5dd92" opacity="0.45"/>
+                        <rect x="4" y="14" width="128" height="148" rx="22" fill="url(#oot-cart-front)"/>
+                        <rect x="14" y="21" width="108" height="16" rx="8" fill="#c99d38"/>
+                        <g fill="#9a7623">
+                            <ellipse cx="34" cy="29" rx="6" ry="3.2"/><ellipse cx="51" cy="29" rx="6" ry="3.2"/>
+                            <ellipse cx="68" cy="29" rx="6" ry="3.2"/><ellipse cx="85" cy="29" rx="6" ry="3.2"/>
+                            <ellipse cx="102" cy="29" rx="6" ry="3.2"/>
+                        </g>
+                        <rect x="16" y="40" width="104" height="75" rx="10" fill="#4a3810"/>
+                        <rect x="20" y="44" width="96" height="67" rx="7" fill="#0d1a12"/>
+                        <image href="images/zelda-logo.png" x="20" y="44" width="96" height="67"
+                               preserveAspectRatio="xMidYMid meet" clip-path="url(#oot-cart-label)"/>
+                        <g stroke="#b08a2c" stroke-width="2.6" stroke-linecap="round">
+                            <line x1="28" y1="126" x2="108" y2="126"/>
+                            <line x1="28" y1="134" x2="108" y2="134"/>
+                            <line x1="28" y1="142" x2="108" y2="142"/>
+                        </g>
+                    </svg>
+                </div>
                 <h2>Preparing the game</h2>
                 <div id="rom-progress"><div id="rom-progress-bar"></div></div>
                 <div id="rom-busy-text"></div>
@@ -1152,6 +1633,12 @@
                 the extracted game data is kept, in this browser's storage.</p>
             <input id="rom-file" type="file" accept=".z64,.n64,.v64" hidden>
         </section>
+
+        <p id="loader-credits">
+            <a href="https://github.com/samfisher753/ShipWeb" target="_blank" rel="noopener">ShipWeb</a> by samfisher753
+            &middot; <a href="https://github.com/HarbourMasters/Shipwright" target="_blank" rel="noopener">Ship of Harkinian</a>
+            by HarbourMasters &middot; this site by NotAn127
+        </p>
     </div>
 
     <script>
@@ -1399,6 +1886,29 @@
         const statusText = document.getElementById("status");
         const progressBar = document.getElementById("progress-bar");
 
+        // Fairy lights drifting across the loading / ROM screen
+        (function makeFairies() {
+            const holder = document.getElementById("fairies");
+            const colors = ["#bfe8ff", "#bfe8ff", "#d9f3ff", "#ffe9a8", "#c8ffcf"];
+            const count = 12;
+            for (let i = 0; i < count; i++) {
+                const track = document.createElement("div");
+                track.className = "fairy-track";
+                const duration = 18 + Math.random() * 16;
+                track.style.setProperty("--lane", (6 + Math.random() * 86).toFixed(1) + "vh");
+                track.style.setProperty("--dur", duration.toFixed(1) + "s");
+                // Spread them out along the way so they don't arrive together
+                track.style.setProperty("--delay", (-duration * (i + Math.random()) / count).toFixed(1) + "s");
+                const fairy = document.createElement("div");
+                fairy.className = "fairy";
+                fairy.style.setProperty("--size", (5 + Math.random() * 6).toFixed(1) + "px");
+                fairy.style.setProperty("--glow", colors[i % colors.length]);
+                fairy.style.setProperty("--bob", (2 + Math.random() * 2.5).toFixed(1) + "s");
+                track.appendChild(fairy);
+                holder.appendChild(track);
+            }
+        })();
+
         // Keep keyboard input going to the game.
         canvas.addEventListener("mousedown", () => canvas.focus());
 
@@ -1467,16 +1977,25 @@
                 },
                 setProgress(fraction, text) {
                     section.classList.add("busy");
+                    // The ROM checked out once extraction starts: bring in the cartridge
+                    if (!/^Checking/.test(text)) {
+                        section.classList.add("cart-in");
+                    }
                     document.getElementById("rom-progress-bar").style.width = (100 * fraction).toFixed(1) + "%";
                     document.getElementById("rom-busy-text").textContent = text;
                 },
                 showError(message) {
-                    section.classList.remove("busy");
+                    section.classList.remove("busy", "cart-in", "cart-out");
                     errorBox.textContent = message;
                     errorBox.classList.add("visible");
                 },
                 hide() {
-                    loader.classList.remove("rom-setup");
+                    // Let the cartridge fade away before the setup card goes
+                    section.classList.add("cart-out");
+                    setTimeout(() => {
+                        loader.classList.remove("rom-setup");
+                        section.classList.remove("cart-in", "cart-out");
+                    }, 700);
                     statusText.textContent = "Starting…";
                 },
             };
@@ -1573,6 +2092,40 @@
         controlsModal.querySelector(".close-btn").addEventListener("click", () => controlsModal.classList.remove("open"));
         controlsModal.addEventListener("click", (e) => {
             if (e.target === controlsModal) controlsModal.classList.remove("open");
+        });
+
+        // ======================================================================
+        // Other Ports pop-up: tapping a port's card flips it to its choices
+        // ======================================================================
+        const portsModal = document.getElementById("ports-modal");
+        function closePorts() {
+            portsModal.classList.remove("open");
+            portsModal.querySelectorAll(".port-card.choosing").forEach((card) => card.classList.remove("choosing"));
+            canvas.focus();
+        }
+        document.getElementById("btn-other-ports").addEventListener("click", () => {
+            controlsModal.classList.remove("open");
+            portsModal.classList.add("open");
+        });
+        portsModal.querySelector(".close-btn").addEventListener("click", closePorts);
+        portsModal.addEventListener("click", (e) => {
+            if (e.target === portsModal) closePorts();
+        });
+        portsModal.querySelectorAll(".port-card").forEach((card) => {
+            const choose = () => card.classList.add("choosing");
+            card.querySelector(".port-face").addEventListener("click", choose);
+            card.addEventListener("keydown", (e) => {
+                if ((e.key === "Enter" || e.key === " ") && e.target === card) {
+                    e.preventDefault();
+                    choose();
+                }
+                if (e.key === "Escape") card.classList.remove("choosing");
+            });
+            card.querySelector(".port-back").addEventListener("click", (e) => {
+                e.stopPropagation();
+                card.classList.remove("choosing");
+                card.focus();
+            });
         });
 
         // ======================================================================
