@@ -1,0 +1,2310 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ShipWeb</title>
+    <style>
+        :root {
+            --bg: #07090f;
+            --card: #11151f;
+            --card-border: #232a3a;
+            --text: #e4e7ee;
+            --muted: #8d95a8;
+            --accent: #4a8fe7;
+            --accent-soft: rgba(74, 143, 231, 0.14);
+            --error: #ef6b6b;
+            --warn: #ffae00;
+        }
+
+        html, body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        /* SDL reads the canvas CSS size to size the game window (and follows it on resize). */
+        #canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            border: 0;
+            outline: none;
+            background: #000;
+        }
+
+        #loader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            padding: 16px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            background: radial-gradient(ellipse at 50% 30%, #152038 0%, var(--bg) 70%);
+            transition: opacity 0.4s;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        #loader.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #loader h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+        }
+
+        #loader .subtitle {
+            margin: -8px 0 4px;
+            font-size: 13px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        #progress {
+            width: min(320px, 70vw);
+            height: 6px;
+            border-radius: 3px;
+            background: #1d2333;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            width: 0;
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.15s;
+        }
+
+        #status {
+            min-height: 1.2em;
+            font-size: 13px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        #loader.error #status {
+            color: var(--error);
+        }
+
+        /* First-run ROM setup (driven by rom-setup.js through Module.romSetupUI). */
+        #rom-setup {
+            display: none;
+            width: min(520px, 100%);
+            box-sizing: border-box;
+            padding: 28px;
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            background: var(--card);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            font-size: 14px;
+            line-height: 1.55;
+        }
+
+        #loader.rom-setup #rom-setup {
+            display: block;
+        }
+
+        #loader.rom-setup #progress,
+        #loader.rom-setup #status {
+            display: none;
+        }
+
+        #rom-setup h2 {
+            margin: 0 0 8px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #rom-setup p {
+            margin: 0 0 14px;
+            color: var(--muted);
+        }
+
+        #rom-drop {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 22px 16px;
+            border: 2px dashed var(--card-border);
+            border-radius: 10px;
+            text-align: center;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        #rom-drop.dragging {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        #rom-pick {
+            padding: 10px 20px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--accent);
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #rom-pick:hover {
+            filter: brightness(1.1);
+        }
+
+        .rom-extensions {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .rom-extensions code {
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #1d2333;
+            color: var(--text);
+        }
+
+        #rom-versions {
+            margin-top: 14px;
+            color: var(--muted);
+        }
+
+        #rom-versions summary {
+            cursor: pointer;
+            color: var(--text);
+        }
+
+        #rom-versions ul {
+            margin: 8px 0 0;
+            padding-left: 20px;
+            columns: 2;
+            column-gap: 24px;
+            font-size: 13px;
+        }
+
+        #rom-busy {
+            display: none;
+        }
+
+        #rom-setup.busy #rom-drop,
+        #rom-setup.busy #rom-versions,
+        #rom-setup.busy #rom-intro {
+            display: none;
+        }
+
+        #rom-setup.busy #rom-busy {
+            display: block;
+        }
+
+        #rom-progress {
+            height: 6px;
+            margin: 12px 0 8px;
+            border-radius: 3px;
+            background: #1d2333;
+            overflow: hidden;
+        }
+
+        #rom-progress-bar {
+            width: 0;
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.2s;
+        }
+
+        #rom-busy-note {
+            font-size: 13px;
+        }
+
+        #rom-error {
+            display: none;
+            margin-top: 14px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(239, 107, 107, 0.12);
+            color: var(--error);
+        }
+
+        #rom-error.visible {
+            display: block;
+        }
+
+        .rom-privacy {
+            margin: 16px 0 0 !important;
+            font-size: 12px;
+        }
+
+        @media (max-width: 480px) {
+            #rom-setup {
+                padding: 20px;
+            }
+
+            #rom-versions ul {
+                columns: 1;
+            }
+        }
+
+        /* ================================================================== */
+        /* Page overlay: top bar, touch controls, pop-ups (shown once the     */
+        /* game is running)                                                   */
+        /* ================================================================== */
+        #ui {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        body.game-started #ui {
+            display: block;
+        }
+
+        /* ----- Top bar ----- */
+        #toolbar {
+            --bar-top: max(6px, env(safe-area-inset-top));
+            --bar-font: clamp(10px, calc(1.6vmin + 4px), 14px);
+            position: absolute;
+            top: var(--bar-top);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            gap: clamp(4px, 1vmin, 8px);
+            max-width: calc(100vw - 24px);
+            padding: clamp(3px, 0.8vmin, 6px) clamp(5px, 1.2vmin, 10px);
+            background: rgba(7, 9, 15, 0.7);
+            border: 1px solid rgba(74, 143, 231, 0.3);
+            border-radius: 999px;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            opacity: 0.3;
+            pointer-events: auto;
+            transition: opacity 0.2s ease, transform 0.25s ease;
+        }
+
+        #toolbar:hover,
+        #toolbar:focus-within {
+            opacity: 1;
+        }
+
+        #toolbar button:not(#toolbar-toggle) {
+            background: linear-gradient(to bottom, #1d2a44, #141c2e);
+            color: var(--text);
+            border: 1px solid var(--accent);
+            padding: clamp(3px, 0.7vmin, 6px) clamp(7px, 1.4vmin, 12px);
+            border-radius: 999px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            font-size: var(--bar-font);
+            line-height: 1.1;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.15s ease, color 0.15s ease, transform 0.08s ease;
+        }
+
+        #toolbar button:not(#toolbar-toggle):hover {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        #toolbar button:not(#toolbar-toggle):active {
+            transform: scale(0.94);
+        }
+
+        /* iPhone / iPad: the top edge belongs to the system's swipe gestures,
+           so the bar sits lower and its buttons are bigger to tap */
+        html.ios #toolbar {
+            --bar-top: max(22px, calc(env(safe-area-inset-top) + 12px));
+            --bar-font: clamp(11px, calc(1.6vmin + 5px), 15px);
+        }
+
+        html.ios #toolbar button:not(#toolbar-toggle) {
+            min-height: 30px;
+            padding: clamp(6px, 1vmin, 8px) clamp(9px, 1.6vmin, 14px);
+        }
+
+        /* Narrow screens (phones held upright): labels may wrap */
+        @media (max-width: 560px) {
+            #toolbar button:not(#toolbar-toggle) {
+                white-space: normal;
+                padding-left: 6px;
+                padding-right: 6px;
+            }
+        }
+
+        /* Pull tab under the bar: hides / shows it */
+        #toolbar-toggle {
+            position: absolute;
+            top: calc(100% + 1px);
+            left: 50%;
+            transform: translateX(-50%);
+            width: 48px;
+            height: 20px;
+            padding: 0;
+            background: rgba(7, 9, 15, 0.7);
+            border: 1px solid rgba(74, 143, 231, 0.4);
+            border-top: none;
+            border-radius: 0 0 12px 12px;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            transition: top 0.25s ease, border-radius 0.25s ease;
+        }
+
+        #toolbar-toggle::after {
+            content: "";
+            position: absolute;
+            top: -8px;
+            bottom: -14px;
+            left: -16px;
+            right: -16px;
+        }
+
+        #toolbar-toggle::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 6px;
+            height: 6px;
+            border-right: 2px solid var(--accent);
+            border-bottom: 2px solid var(--accent);
+            transform: translate(-50%, -25%) rotate(-135deg);
+            transition: transform 0.25s ease;
+        }
+
+        #toolbar.collapsed {
+            transform: translate(-50%, calc(-100% - var(--bar-top)));
+            opacity: 0.55;
+        }
+
+        #toolbar.collapsed:hover {
+            opacity: 1;
+        }
+
+        #toolbar.collapsed #toolbar-toggle {
+            top: calc(100% + max(16px, env(safe-area-inset-top) + 6px));
+            border-top: 1px solid rgba(74, 143, 231, 0.4);
+            border-radius: 12px;
+        }
+
+        #toolbar.collapsed #toolbar-toggle::before {
+            transform: translate(-50%, -75%) rotate(45deg);
+        }
+
+        #toolbar.collapsed button:not(#toolbar-toggle) {
+            visibility: hidden;
+        }
+
+        /* Backup due: orange dot on "backup" (tab glows when the bar is hidden) */
+        #toolbar.backup-due #btn-backup {
+            position: relative;
+        }
+
+        #toolbar.backup-due #btn-backup::after {
+            content: "";
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--warn);
+            box-shadow: 0 0 6px var(--warn);
+        }
+
+        #toolbar.backup-due.collapsed #toolbar-toggle {
+            box-shadow: 0 0 0 2px rgba(255, 174, 0, 0.75), 0 0 8px rgba(255, 174, 0, 0.6);
+        }
+
+        /* ----- Backup reminder ----- */
+        #backup-nudge {
+            position: absolute;
+            top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+            left: 50%;
+            z-index: 70;
+            max-width: calc(100vw - 32px);
+            padding: 8px 16px;
+            background: rgba(7, 9, 15, 0.9);
+            color: #ffd27a;
+            border: 1px solid var(--warn);
+            border-radius: 999px;
+            font-family: inherit;
+            font-size: clamp(11px, calc(1.6vmin + 5px), 15px);
+            font-weight: 600;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 174, 0, 0.3);
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, -12px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html.ios #backup-nudge {
+            top: calc(max(22px, calc(env(safe-area-inset-top) + 12px)) + 66px);
+        }
+
+        #backup-nudge.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, 0);
+        }
+
+        /* ----- Controls pop-up (pops in, then gently levitates) ----- */
+        .modal {
+            display: none;
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.7);
+            pointer-events: auto;
+        }
+
+        .modal.open {
+            display: flex;
+        }
+
+        .modal-content {
+            position: relative;
+            width: min(720px, 100%);
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            padding: 22px 26px;
+            box-sizing: border-box;
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.5;
+            animation: modal-pop 0.35s ease-out, modal-levitate 4s ease-in-out 0.35s infinite;
+            box-shadow: 0 12px 28px rgba(74, 143, 231, 0.22);
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        @keyframes modal-pop {
+            from { opacity: 0; transform: translateY(12px) scale(0.96); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes modal-levitate {
+            0%, 100% { transform: translateY(0);    box-shadow: 0 12px 28px rgba(74, 143, 231, 0.22); }
+            50%      { transform: translateY(-7px); box-shadow: 0 22px 38px rgba(74, 143, 231, 0.12); }
+        }
+
+        .modal-content h2 {
+            margin: 0 0 14px;
+            font-size: 19px;
+        }
+
+        .modal-content h3 {
+            margin: 0 0 8px;
+            font-size: 15px;
+            color: var(--accent);
+        }
+
+        .modal-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 18px;
+        }
+
+        .modal-grid ul {
+            margin: 0;
+            padding-left: 18px;
+            color: var(--muted);
+        }
+
+        .modal-grid li strong {
+            color: var(--text);
+        }
+
+        .modal-grid p {
+            margin: 0 0 10px;
+            color: var(--muted);
+        }
+
+        kbd {
+            padding: 0 5px;
+            border: 1px solid var(--card-border);
+            border-radius: 4px;
+            background: #1d2333;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 12px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 14px;
+            border: 0;
+            background: none;
+            color: var(--text);
+            font-size: 28px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        #last-backup-info {
+            margin-top: 6px;
+            color: var(--text) !important;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .modal-content { animation: none; }
+        }
+
+        /* ================================================================== */
+        /* Touch controls                                                     */
+        /* ================================================================== */
+        #touch-controls {
+            display: none;
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            pointer-events: none;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        #touch-controls.visible {
+            display: block;
+        }
+
+        .touch-button {
+            position: absolute;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        .t-btn {
+            position: absolute;
+            padding: 0;
+            background: transparent;
+            border: none;
+            color: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Joystick */
+        #joystick-container {
+            bottom: 40px;
+            left: 40px;
+            width: 140px;
+            height: 140px;
+        }
+
+        #joystick-base {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.15);
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+            transition: background-color 0.1s, box-shadow 0.1s;
+        }
+
+        #joystick-base.active {
+            background-color: rgba(255, 255, 255, 0.22);
+            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.8), 0 0 14px rgba(255, 255, 255, 0.25);
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: calc(50% - 30px);
+            left: calc(50% - 30px);
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: rgba(200, 200, 200, 0.8);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        #joystick-base.active #joystick-knob {
+            background-color: rgba(235, 235, 235, 0.92);
+        }
+
+        /* Dead zone preview ring (edit mode only) */
+        #joystick-base::before {
+            content: "";
+            position: absolute;
+            top: calc((1 - var(--deadzone, 0)) * 50%);
+            bottom: calc((1 - var(--deadzone, 0)) * 50%);
+            left: calc((1 - var(--deadzone, 0)) * 50%);
+            right: calc((1 - var(--deadzone, 0)) * 50%);
+            border-radius: 50%;
+            border: 2px dashed rgba(74, 143, 231, 0.95);
+            background: rgba(74, 143, 231, 0.15);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, top 0.15s ease, bottom 0.15s ease, left 0.15s ease, right 0.15s ease;
+        }
+
+        body.edit-mode-active #joystick-base.has-deadzone::before {
+            opacity: 1;
+        }
+
+        /* Floating joystick touch area: left half of the screen, under the buttons */
+        #joystick-zone {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 100%;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        body.floating-joystick:not(.edit-mode-active) #joystick-zone {
+            display: block;
+        }
+
+        /* Right-hand cluster: A, B, C buttons, Start */
+        #touch-actions {
+            position: absolute;
+            right: 20px;
+            bottom: 20px;
+            width: 250px;
+            height: 250px;
+        }
+
+        .action-a     { bottom: 10px;  right: 10px;  width: 62px; height: 62px; }
+        .action-b     { bottom: 14px;  right: 82px;  width: 50px; height: 50px; }
+        .action-c-u   { bottom: 150px; right: 64px;  width: 40px; height: 40px; }
+        .action-c-d   { bottom: 70px;  right: 64px;  width: 40px; height: 40px; }
+        .action-c-l   { bottom: 110px; right: 104px; width: 40px; height: 40px; }
+        .action-c-r   { bottom: 110px; right: 24px;  width: 40px; height: 40px; }
+        .action-start { top: 0;        right: 150px; width: 70px; height: 34px; }
+
+        /* Shoulder buttons */
+        .action-z { left: 34px;  bottom: 196px; width: 78px; height: 44px; }
+        .action-l { left: 20px;  top: 78px;     width: 62px; height: 34px; }
+        .action-r { right: 20px; top: 78px;     width: 78px; height: 42px; }
+
+        /* Optional D-pad (one draggable block) */
+        #dpad {
+            display: none;
+            left: 200px;
+            bottom: 28px;
+            width: 108px;
+            height: 108px;
+        }
+
+        body.show-dpad #dpad {
+            display: block;
+        }
+
+        .dpad-u { left: 36px; top: 0;     width: 36px; height: 38px; }
+        .dpad-d { left: 36px; bottom: 0;  width: 36px; height: 38px; }
+        .dpad-l { left: 0;    top: 36px;  width: 38px; height: 36px; }
+        .dpad-r { right: 0;   top: 36px;  width: 38px; height: 36px; }
+
+        /* Buttons drawn in CSS, N64 color scheme. The face is a pseudo-element so
+           the pressed effect can shrink it without touching the button's transform. */
+        .t-btn::before,
+        .t-btn::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            transition: transform 0.06s ease-out, filter 0.06s ease-out, box-shadow 0.06s ease-out;
+        }
+
+        .t-btn::before {
+            background: radial-gradient(circle at 35% 30%, var(--btn-light) 0%, var(--btn-base) 55%, var(--btn-dark) 100%);
+            box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 3px 6px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Labels in the site's font */
+        .t-btn::after {
+            content: var(--btn-label, "");
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-weight: 700;
+            font-size: var(--btn-font, 18px);
+            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), 0 0 3px rgba(0, 0, 0, 0.35);
+        }
+
+        .t-btn { border-radius: 50%; }
+        .action-start { border-radius: 999px; }
+        .action-r, .action-l { border-radius: 10px 10px 8px 8px; }
+        .action-z { border-radius: 8px 8px 12px 12px; }
+        .dpad-btn { border-radius: 6px; }
+
+        .action-a {
+            --btn-light: rgba(120, 165, 255, 0.92); --btn-base: rgba(30, 90, 215, 0.85);
+            --btn-dark: rgba(15, 50, 140, 0.88); --btn-glow: rgba(70, 130, 255, 0.95);
+            --btn-label: "A"; --btn-font: 26px;
+        }
+
+        .action-b {
+            --btn-light: rgba(120, 220, 140, 0.92); --btn-base: rgba(25, 150, 65, 0.85);
+            --btn-dark: rgba(10, 90, 35, 0.88); --btn-glow: rgba(50, 200, 95, 0.95);
+            --btn-label: "B"; --btn-font: 21px;
+        }
+
+        .action-start {
+            --btn-light: rgba(255, 125, 125, 0.92); --btn-base: rgba(205, 35, 35, 0.85);
+            --btn-dark: rgba(130, 15, 15, 0.88); --btn-glow: rgba(245, 70, 70, 0.95);
+            --btn-label: "START"; --btn-font: 12px;
+        }
+
+        .action-z, .action-r, .action-l, .dpad-btn {
+            --btn-light: rgba(155, 155, 160, 0.92); --btn-base: rgba(85, 85, 92, 0.85);
+            --btn-dark: rgba(45, 45, 50, 0.88); --btn-glow: rgba(210, 210, 220, 0.85);
+            --btn-font: 18px;
+        }
+
+        .action-z { --btn-label: "Z"; --btn-font: 20px; }
+        .action-r { --btn-label: "R"; }
+        .action-l { --btn-label: "L"; --btn-font: 15px; }
+
+        /* C buttons: yellow with a dark triangle (drawn as a shape: no font or emoji issues) */
+        .action-c-u, .action-c-d, .action-c-l, .action-c-r {
+            --btn-light: rgba(255, 238, 130, 0.92); --btn-base: rgba(240, 190, 20, 0.85);
+            --btn-dark: rgba(165, 120, 0, 0.88); --btn-glow: rgba(255, 215, 50, 0.95);
+        }
+
+        .action-c-u::after, .action-c-d::after, .action-c-l::after, .action-c-r::after,
+        .dpad-btn::after {
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 42%;
+        }
+
+        .action-c-u::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='5,1.5 9.2,8.5 0.8,8.5' fill='%235a4300'/%3E%3C/svg%3E"); }
+        .action-c-d::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='5,8.5 9.2,1.5 0.8,1.5' fill='%235a4300'/%3E%3C/svg%3E"); }
+        .action-c-l::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='1.5,5 8.5,0.8 8.5,9.2' fill='%235a4300'/%3E%3C/svg%3E"); }
+        .action-c-r::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='8.5,5 1.5,0.8 1.5,9.2' fill='%235a4300'/%3E%3C/svg%3E"); }
+        .dpad-u::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='5,1.5 9.2,8.5 0.8,8.5' fill='%23ffffff'/%3E%3C/svg%3E"); }
+        .dpad-d::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='5,8.5 9.2,1.5 0.8,1.5' fill='%23ffffff'/%3E%3C/svg%3E"); }
+        .dpad-l::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='1.5,5 8.5,0.8 8.5,9.2' fill='%23ffffff'/%3E%3C/svg%3E"); }
+        .dpad-r::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon points='8.5,5 1.5,0.8 1.5,9.2' fill='%23ffffff'/%3E%3C/svg%3E"); }
+
+        /* Pressed: shrinks slightly, brightens and glows while held */
+        .t-btn.pressed::before {
+            transform: scale(0.88);
+            filter: brightness(1.3);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 14px var(--btn-glow);
+        }
+
+        .t-btn.pressed::after {
+            transform: scale(0.88);
+        }
+
+        /* ----- Layout editor ----- */
+        .layout-icon {
+            position: absolute;
+            top: 20px;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 45px;
+            height: 45px;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            pointer-events: auto;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #edit-layout-btn {
+            right: 20px;
+            z-index: 10000;
+            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        #reset-layout-btn {
+            right: 75px;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(55px) scale(0.4) rotate(180deg);
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+        }
+
+        .layout-icon .icon {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+        }
+
+        #edit-layout-btn .icon-done {
+            opacity: 0;
+            transform: rotate(-120deg) scale(0.3);
+        }
+
+        body.edit-mode-active #edit-layout-btn .icon-edit {
+            opacity: 0;
+            transform: rotate(120deg) scale(0.3);
+        }
+
+        body.edit-mode-active #edit-layout-btn .icon-done {
+            opacity: 1;
+            transform: none;
+        }
+
+        body.edit-mode-active #edit-layout-btn {
+            background-color: rgba(74, 143, 231, 0.3);
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(74, 143, 231, 0.6);
+        }
+
+        body.edit-mode-active #reset-layout-btn {
+            opacity: 1;
+            pointer-events: auto;
+            transform: none;
+            transition-delay: 0.08s;
+        }
+
+        #edit-layout-btn.bump {
+            animation: layout-btn-bump 0.3s ease;
+        }
+
+        @keyframes layout-btn-bump {
+            0%   { transform: scale(1); }
+            40%  { transform: scale(0.85); }
+            75%  { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        #reset-layout-btn.spin .icon {
+            animation: layout-icon-spin 0.35s ease-in-out;
+        }
+
+        @keyframes layout-icon-spin {
+            to { transform: rotate(-360deg); }
+        }
+
+        body.edit-mode-active .touch-button {
+            outline: 2px dashed rgba(255, 255, 255, 0.8);
+            outline-offset: 2px;
+            background-color: rgba(255, 255, 255, 0.25);
+            cursor: grab;
+        }
+
+        body.edit-mode-active .touch-button.layout-selected {
+            outline: 2px solid var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+        }
+
+        #layout-panel {
+            display: none;
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            width: min(330px, 80vw);
+            max-height: calc(100vh - 100px);
+            overflow-y: auto;
+            box-sizing: border-box;
+            padding: 12px 18px;
+            flex-direction: column;
+            gap: 6px;
+            background: rgba(7, 9, 15, 0.85);
+            border: 1px solid var(--accent);
+            border-radius: 16px;
+            color: var(--text);
+            font-size: 15px;
+            pointer-events: auto;
+            touch-action: manipulation;
+        }
+
+        body.edit-mode-active #layout-panel {
+            display: flex;
+        }
+
+        #layout-panel label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #layout-panel input[type="range"] {
+            width: 100%;
+            margin: 0 0 6px;
+            accent-color: var(--accent);
+        }
+
+        #layout-panel input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            margin: 0;
+            accent-color: var(--accent);
+        }
+
+        #layout-selection {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+        }
+
+        #layout-select-all {
+            visibility: hidden;
+            padding: 3px 10px;
+            border: 1px solid var(--accent);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        #layout-hint {
+            margin-bottom: 4px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .layout-icon, .layout-icon .icon, #reset-layout-btn {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+
+    <!-- ================= Page overlay (top bar, touch controls, pop-ups) ================= -->
+    <div id="ui">
+        <div id="toolbar">
+            <button id="btn-fullscreen" type="button">fullscreen</button>
+            <button id="btn-menu" type="button">menu</button>
+            <button id="btn-controls" type="button">controls</button>
+            <button id="btn-backup" type="button">backup</button>
+            <button id="btn-load-backup" type="button">load backup</button>
+            <button id="btn-touch" type="button">toggle touch</button>
+            <input id="backup-file" type="file" accept=".zip,application/zip" hidden>
+            <button id="toolbar-toggle" type="button" aria-label="Hide top bar" title="Hide top bar"></button>
+        </div>
+
+        <button id="backup-nudge" type="button"></button>
+
+        <div id="controls-modal" class="modal">
+            <div class="modal-content" role="dialog" aria-label="Controls">
+                <button class="close-btn" type="button" aria-label="Close">&times;</button>
+                <h2>Controls</h2>
+                <div class="modal-grid">
+                    <div>
+                        <h3>Keyboard</h3>
+                        <ul>
+                            <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></li>
+                            <li><strong>A:</strong> <kbd>X</kbd> &nbsp; <strong>B:</strong> <kbd>C</kbd></li>
+                            <li><strong>Z:</strong> <kbd>Z</kbd> &nbsp; <strong>R:</strong> <kbd>R</kbd> &nbsp; <strong>L:</strong> <kbd>E</kbd></li>
+                            <li><strong>Start:</strong> <kbd>Space</kbd></li>
+                            <li><strong>C buttons:</strong> arrow keys</li>
+                            <li><strong>D-pad:</strong> <kbd>T</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd></li>
+                            <li><strong>Menu:</strong> <kbd>Esc</kbd> &nbsp; <strong>Fullscreen:</strong> <kbd>F11</kbd></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3>Touch &amp; controllers</h3>
+                        <p>Controllers work as soon as you press a button on them. The touch buttons hide while one is
+                            connected.</p>
+                        <p>Tap the pencil to move and resize the touch buttons, set the joystick dead zone, or turn on
+                            the floating joystick and D-pad.</p>
+                        <p>Keys and buttons can be changed in the game's menu.</p>
+                    </div>
+                    <div>
+                        <h3>Saves</h3>
+                        <p>Your progress is kept in this browser. Use "backup" to keep a copy or move it to another
+                            device, and "load backup" to bring one back.</p>
+                        <p id="last-backup-info">Last backup: never</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="touch-controls">
+            <div id="edit-layout-btn" class="layout-icon" role="button" aria-label="Edit touch layout">
+                <span class="icon icon-edit">✏️</span>
+                <span class="icon icon-done">✅</span>
+            </div>
+            <div id="reset-layout-btn" class="layout-icon" role="button" aria-label="Reset touch layout">
+                <span class="icon">🔄</span>
+            </div>
+
+            <div id="layout-panel">
+                <div id="layout-selection">
+                    <span id="layout-selection-name">All buttons</span>
+                    <button id="layout-select-all" type="button">All buttons</button>
+                </div>
+                <div id="layout-hint">Drag to move. Tap a button to resize just that one.</div>
+                <label for="touch-size">Size <span id="touch-size-value">100%</span></label>
+                <input type="range" id="touch-size" min="50" max="150" step="5" value="100">
+                <label for="touch-opacity">Opacity <span id="touch-opacity-value">100%</span></label>
+                <input type="range" id="touch-opacity" min="10" max="100" step="5" value="100">
+                <label for="touch-deadzone">Joystick dead zone <span id="touch-deadzone-value">0%</span></label>
+                <input type="range" id="touch-deadzone" min="0" max="50" step="5" value="0">
+                <label for="touch-floating">Floating joystick <input type="checkbox" id="touch-floating"></label>
+                <label for="touch-dpad">Show D-pad <input type="checkbox" id="touch-dpad"></label>
+            </div>
+
+            <div id="joystick-zone"></div>
+
+            <div id="joystick-container" class="touch-button">
+                <div id="joystick-base"><div id="joystick-knob"></div></div>
+            </div>
+
+            <button id="touch-l" class="t-btn touch-button action-l" data-input="b4" aria-label="L"></button>
+            <button id="touch-z" class="t-btn touch-button action-z" data-input="b6" aria-label="Z"></button>
+            <button id="touch-r" class="t-btn touch-button action-r" data-input="b7" aria-label="R"></button>
+
+            <div id="dpad" class="touch-button">
+                <button class="t-btn dpad-btn dpad-u" data-input="b12" aria-label="D-pad up"></button>
+                <button class="t-btn dpad-btn dpad-d" data-input="b13" aria-label="D-pad down"></button>
+                <button class="t-btn dpad-btn dpad-l" data-input="b14" aria-label="D-pad left"></button>
+                <button class="t-btn dpad-btn dpad-r" data-input="b15" aria-label="D-pad right"></button>
+            </div>
+
+            <div id="touch-actions">
+                <button id="touch-start" class="t-btn touch-button action-start" data-input="b9" aria-label="Start"></button>
+                <button id="touch-c-up" class="t-btn touch-button action-c-u" data-input="c-up" aria-label="C up"></button>
+                <button id="touch-c-down" class="t-btn touch-button action-c-d" data-input="c-down" aria-label="C down"></button>
+                <button id="touch-c-left" class="t-btn touch-button action-c-l" data-input="c-left" aria-label="C left"></button>
+                <button id="touch-c-right" class="t-btn touch-button action-c-r" data-input="c-right" aria-label="C right"></button>
+                <button id="touch-b" class="t-btn touch-button action-b" data-input="b1" aria-label="B"></button>
+                <button id="touch-a" class="t-btn touch-button action-a" data-input="b0" aria-label="A"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loader">
+        <h1>ShipWeb</h1>
+        <div class="subtitle">Unofficial web port of Ship of Harkinian</div>
+        <div id="progress"><div id="progress-bar"></div></div>
+        <div id="status">Downloading…</div>
+
+        <section id="rom-setup">
+            <div id="rom-intro">
+                <h2 id="rom-title">Choose your Ocarina of Time ROM</h2>
+                <p id="rom-description">
+                    ShipWeb doesn't include any of the original game. It builds the game's graphics, sounds and text
+                    from your own ROM dump. This is only needed once; afterwards the game starts directly.
+                </p>
+            </div>
+
+            <div id="rom-drop">
+                <button id="rom-pick" type="button">Choose ROM file</button>
+                <div>or drop it here</div>
+                <div class="rom-extensions">Accepted files: <code>.z64</code> <code>.n64</code> <code>.v64</code>
+                    (uncompressed, 32, 54 or 64 MB)</div>
+            </div>
+
+            <details id="rom-versions">
+                <summary>Supported versions</summary>
+                <ul id="rom-version-list"></ul>
+            </details>
+
+            <div id="rom-busy">
+                <h2>Preparing the game</h2>
+                <div id="rom-progress"><div id="rom-progress-bar"></div></div>
+                <div id="rom-busy-text"></div>
+                <p id="rom-busy-note">This takes a few minutes. Keep this tab open.</p>
+            </div>
+
+            <div id="rom-error"></div>
+            <p class="rom-privacy">Your ROM never leaves your computer: it's processed in this browser tab and only
+                the extracted game data is kept, in this browser's storage.</p>
+            <input id="rom-file" type="file" accept=".z64,.n64,.v64" hidden>
+        </section>
+    </div>
+
+    <script>
+        // ======================================================================
+        // Runs before the game loads: device detection, audio fixes and the
+        // virtual controller must be in place before the engine starts.
+        // ======================================================================
+
+        const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads report as Mac
+        const isTouchDevice = isAppleMobile ||
+            /Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+            (window.matchMedia && matchMedia("(pointer: coarse)").matches);
+        if (isAppleMobile) {
+            document.documentElement.classList.add("ios");
+        }
+
+        // ----- Audio fixes (iPhone/iPad, also helps Android) -----
+        // Browsers only let sound start from a real tap. iPhone only counts the moment a finger lifts (touchend),
+        // so we keep trying on every tap/key until the sound runs. iPhone can also come back from an interruption
+        // (call, app switch, file preview) with choppy audio; a fresh audio output at the same settings fixes it.
+        let audioContexts = [];
+        const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioNeedsRebuild = false;
+
+        function watchAudioContext(ctx) {
+            audioContexts.push(ctx);
+            if (ctx.createScriptProcessor) {
+                const originalCreate = ctx.createScriptProcessor;
+                ctx.createScriptProcessor = function (bufferSize, inputs, outputs) {
+                    const node = originalCreate.call(ctx, bufferSize, inputs, outputs);
+                    node.__setup = [bufferSize, inputs, outputs];
+                    return node;
+                };
+            }
+            if (ctx.addEventListener) {
+                ctx.addEventListener("statechange", () => {
+                    if (ctx.state === "interrupted") {
+                        audioNeedsRebuild = true;
+                    }
+                });
+            }
+        }
+
+        for (const name of ["AudioContext", "webkitAudioContext"]) {
+            const Native = window[name];
+            if (typeof Native !== "function") {
+                continue;
+            }
+            const Tracked = function (...args) {
+                const ctx = new Native(...args);
+                watchAudioContext(ctx);
+                return ctx;
+            };
+            Tracked.prototype = Native.prototype;
+            window[name] = Tracked;
+        }
+
+        // iPhone mutes web audio on the silent switch; "playback" says this is a game, so it plays (iOS 17+).
+        try {
+            if (navigator.audioSession) {
+                navigator.audioSession.type = "playback";
+            }
+        } catch (e) {}
+
+        // Older iPhones: a tiny silent <audio> clip played from a tap does the same as the line above.
+        let silentClipPlayed = false;
+        function playSilentClip() {
+            if (silentClipPlayed || navigator.audioSession || !isAppleMobile) {
+                return;
+            }
+            silentClipPlayed = true;
+            try {
+                const rate = 8000, samples = 800, bytes = new Uint8Array(44 + samples), v = new DataView(bytes.buffer);
+                const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) bytes[o + i] = s.charCodeAt(i); };
+                writeStr(0, "RIFF"); v.setUint32(4, 36 + samples, true); writeStr(8, "WAVEfmt ");
+                v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+                v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+                writeStr(36, "data"); v.setUint32(40, samples, true); bytes.fill(128, 44);
+                const clip = new Audio(URL.createObjectURL(new Blob([bytes], { type: "audio/wav" })));
+                clip.setAttribute("playsinline", "");
+                const played = clip.play();
+                if (played && played.catch) played.catch(() => { silentClipPlayed = false; });
+            } catch (e) {
+                silentClipPlayed = false;
+            }
+        }
+
+        // Moves the game's sound to a fresh audio output with the same settings (the game never notices).
+        function rebuildGameAudio() {
+            const SDL2 = window.Module && Module.SDL2;
+            if (!SDL2 || !SDL2.audioContext || !SDL2.audio || !SDL2.audio.scriptProcessorNode) return false;
+            const oldCtx = SDL2.audioContext, oldNode = SDL2.audio.scriptProcessorNode;
+            if (!oldNode.__setup || !oldNode.onaudioprocess) return false;
+            let ctx;
+            try { ctx = new NativeAudioContext({ sampleRate: oldCtx.sampleRate }); } catch (e) { return false; }
+            if (ctx.sampleRate !== oldCtx.sampleRate) { ctx.close(); return false; }
+            try {
+                watchAudioContext(ctx);
+                const node = ctx.createScriptProcessor(...oldNode.__setup);
+                node.onaudioprocess = oldNode.onaudioprocess;
+                oldNode.onaudioprocess = null;
+                oldNode.disconnect();
+                node.connect(ctx.destination);
+                SDL2.audioContext = ctx;
+                SDL2.audio.scriptProcessorNode = node;
+                audioContexts = audioContexts.filter((c) => c !== oldCtx);
+                oldCtx.close();
+                return true;
+            } catch (e) {
+                try { ctx.close(); } catch (e2) {}
+                return false;
+            }
+        }
+
+        function unlockAudio() {
+            playSilentClip();
+            if (audioNeedsRebuild && isAppleMobile && document.visibilityState === "visible") {
+                audioNeedsRebuild = false;
+                rebuildGameAudio();
+            }
+            for (const ctx of audioContexts) {
+                if (ctx.state === "running" || ctx.state === "closed") continue;
+                try {
+                    ctx.resume();
+                    // One silent sample inside the tap is what really wakes iOS audio
+                    const source = ctx.createBufferSource();
+                    source.buffer = ctx.createBuffer(1, 1, 22050);
+                    source.connect(ctx.destination);
+                    source.start(0);
+                } catch (e) {}
+            }
+        }
+
+        for (const type of ["touchend", "pointerup", "click", "keydown"]) {
+            window.addEventListener(type, unlockAudio, true);
+        }
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "hidden") {
+                audioNeedsRebuild = true;
+            } else if (!audioNeedsRebuild || !isAppleMobile) {
+                unlockAudio();
+            }
+        });
+
+        // ----- Virtual controller for the touch buttons -----
+        // The game reads controllers through navigator.getGamepads() and gives every connected controller to
+        // player 1, using the standard layout: A/B face buttons, L = left bumper, Z/R = left/right trigger,
+        // Start, D-pad, C buttons = right stick, analog stick = left stick. The touch buttons drive this pad.
+        const VPAD_INDEX = 3;     // a slot real controllers practically never use
+        const STICK_MAX = 1.0;    // stick value at full tilt (the game applies its own range and dead zone)
+        const nativeGetGamepads = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+        let vpadEnabled = false;
+        const vpad = {
+            id: "ShipWeb Touch Controls (STANDARD GAMEPAD)",
+            index: VPAD_INDEX,
+            connected: true,
+            mapping: "standard",
+            timestamp: 1,
+            axes: [0, 0, 0, 0],
+            buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+        };
+
+        function getRealGamepads() {
+            try {
+                return nativeGetGamepads ? Array.prototype.slice.call(nativeGetGamepads()) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function hasRealGamepad() {
+            return getRealGamepads().some((pad) => pad && pad.connected && pad !== vpad);
+        }
+
+        if (nativeGetGamepads) {
+            navigator.getGamepads = function () {
+                const pads = getRealGamepads();
+                if (vpadEnabled) {
+                    while (pads.length <= VPAD_INDEX) pads.push(null);
+                    if (!pads[VPAD_INDEX]) pads[VPAD_INDEX] = vpad;
+                }
+                return pads;
+            };
+        }
+
+        function vpadChanged() {
+            vpad.timestamp = performance.now(); // the engine only re-reads a pad when this changes
+        }
+
+        function setVpadButton(index, pressed) {
+            const b = vpad.buttons[index];
+            b.pressed = pressed;
+            b.touched = pressed;
+            b.value = pressed ? 1 : 0;
+            vpadChanged();
+        }
+
+        function setVpadStick(x, y) {
+            vpad.axes[0] = x;
+            vpad.axes[1] = y;
+            vpadChanged();
+        }
+
+        // C buttons live on the right stick; two can be held at once
+        const cHeld = { "c-up": false, "c-down": false, "c-left": false, "c-right": false };
+        function updateCStick() {
+            vpad.axes[2] = (cHeld["c-right"] ? 1 : 0) - (cHeld["c-left"] ? 1 : 0);
+            vpad.axes[3] = (cHeld["c-down"] ? 1 : 0) - (cHeld["c-up"] ? 1 : 0);
+            vpadChanged();
+        }
+
+        function setVpadInput(input, pressed) {
+            if (input in cHeld) {
+                cHeld[input] = pressed;
+                updateCStick();
+            } else if (input[0] === "b") {
+                setVpadButton(parseInt(input.slice(1), 10), pressed);
+            }
+        }
+
+        function announceVpad(type) {
+            const event = new Event(type);
+            event.gamepad = vpad;
+            window.dispatchEvent(event);
+        }
+
+        function setVpadEnabled(enabled) {
+            enabled = enabled && !!nativeGetGamepads;
+            if (enabled === vpadEnabled) return;
+            if (enabled) {
+                vpadEnabled = true;
+                announceVpad("gamepadconnected");
+            } else {
+                announceVpad("gamepaddisconnected");
+                vpadEnabled = false;
+            }
+        }
+
+        // ======================================================================
+        // ShipWeb's loader and ROM setup (unchanged)
+        // ======================================================================
+        const canvas = document.getElementById("canvas");
+        const loader = document.getElementById("loader");
+        const statusText = document.getElementById("status");
+        const progressBar = document.getElementById("progress-bar");
+
+        // Keep keyboard input going to the game.
+        canvas.addEventListener("mousedown", () => canvas.focus());
+
+        canvas.addEventListener("webglcontextlost", (e) => {
+            e.preventDefault();
+            showError("The WebGL context was lost. Reload the page to continue.");
+        });
+
+        function showError(message) {
+            loader.classList.remove("hidden", "rom-setup");
+            loader.classList.add("error");
+            statusText.textContent = message;
+        }
+
+        // First-run ROM setup UI, used by rom-setup.js.
+        const romSetupUI = (() => {
+            const section = document.getElementById("rom-setup");
+            const drop = document.getElementById("rom-drop");
+            const fileInput = document.getElementById("rom-file");
+            const errorBox = document.getElementById("rom-error");
+            let onRomChosen = null;
+
+            const choose = (file) => {
+                if (file && onRomChosen && !section.classList.contains("busy")) {
+                    errorBox.classList.remove("visible");
+                    onRomChosen(file);
+                }
+            };
+            document.getElementById("rom-pick").addEventListener("click", () => fileInput.click());
+            fileInput.addEventListener("change", () => {
+                choose(fileInput.files[0]);
+                fileInput.value = "";
+            });
+            for (const type of ["dragenter", "dragover"]) {
+                loader.addEventListener(type, (e) => {
+                    e.preventDefault();
+                    drop.classList.add("dragging");
+                });
+            }
+            loader.addEventListener("dragleave", (e) => {
+                if (e.relatedTarget === null) {
+                    drop.classList.remove("dragging");
+                }
+            });
+            loader.addEventListener("drop", (e) => {
+                e.preventDefault();
+                drop.classList.remove("dragging");
+                choose(e.dataTransfer.files[0]);
+            });
+
+            return {
+                show({ versions, updated, onRomChosen: callback }) {
+                    onRomChosen = callback;
+                    document.getElementById("rom-version-list").replaceChildren(...versions.map((name) => {
+                        const item = document.createElement("li");
+                        item.textContent = name;
+                        return item;
+                    }));
+                    if (updated) {
+                        document.getElementById("rom-title").textContent = "ShipWeb was updated";
+                        document.getElementById("rom-description").textContent =
+                            "The game data needs to be built again from your ROM for this version. Your saves and " +
+                            "settings are kept.";
+                    }
+                    loader.classList.add("rom-setup");
+                },
+                setProgress(fraction, text) {
+                    section.classList.add("busy");
+                    document.getElementById("rom-progress-bar").style.width = (100 * fraction).toFixed(1) + "%";
+                    document.getElementById("rom-busy-text").textContent = text;
+                },
+                showError(message) {
+                    section.classList.remove("busy");
+                    errorBox.textContent = message;
+                    errorBox.classList.add("visible");
+                },
+                hide() {
+                    loader.classList.remove("rom-setup");
+                    statusText.textContent = "Starting…";
+                },
+            };
+        })();
+
+        var Module = {
+            canvas,
+            romSetupUI,
+            print: (...args) => console.log(...args),
+            printErr: (...args) => console.error(...args),
+            setStatus(text) {
+                // Emscripten reports download progress as "Downloading data... (loaded/total)".
+                const match = text.match(/\((\d+(?:\.\d+)?)\/(\d+)\)/);
+                if (match) {
+                    progressBar.style.width = (100 * match[1] / match[2]).toFixed(1) + "%";
+                    statusText.textContent = "Downloading game data…";
+                } else if (text) {
+                    statusText.textContent = text;
+                }
+            },
+            totalDependencies: 0,
+            monitorRunDependencies(left) {
+                this.totalDependencies = Math.max(this.totalDependencies, left);
+                if (left) {
+                    statusText.textContent = "Preparing…";
+                }
+            },
+            onRuntimeInitialized() {
+                loader.classList.add("hidden");
+                canvas.focus();
+                document.body.classList.add("game-started");
+                updateBackupStatus();
+                setTimeout(maybeShowBackupNudge, 3000); // gentle backup reminder once the game runs
+            },
+            onAbort(what) {
+                showError("ShipWeb stopped unexpectedly: " + what);
+            },
+        };
+
+        window.addEventListener("error", (e) => showError(e.message || "Unexpected error, see the browser console."));
+
+        // ======================================================================
+        // Top bar
+        // ======================================================================
+        const toolbar = document.getElementById("toolbar");
+        const toolbarToggle = document.getElementById("toolbar-toggle");
+
+        function setToolbarHidden(hidden, remember = true) {
+            toolbar.classList.toggle("collapsed", hidden);
+            const label = hidden ? "Show top bar" : "Hide top bar";
+            toolbarToggle.setAttribute("aria-label", label);
+            toolbarToggle.title = label;
+            if (remember) {
+                try { localStorage.setItem("shipweb_toolbar_hidden", hidden ? "1" : "0"); } catch (e) {}
+            }
+        }
+        toolbarToggle.addEventListener("click", () => setToolbarHidden(!toolbar.classList.contains("collapsed")));
+        try { setToolbarHidden(localStorage.getItem("shipweb_toolbar_hidden") === "1", false); } catch (e) {}
+
+        document.getElementById("btn-fullscreen").addEventListener("click", () => {
+            const root = document.documentElement;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                (root.requestFullscreen || root.webkitRequestFullscreen || (() => {})).call(root);
+            } else {
+                (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+            }
+        });
+
+        // Sends a key press to the game (phones have no keyboard for things like Esc)
+        function sendKey(key, code, keyCode) {
+            const make = (type) => {
+                const e = new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true });
+                Object.defineProperty(e, "keyCode", { get: () => keyCode });
+                Object.defineProperty(e, "which", { get: () => keyCode });
+                return e;
+            };
+            canvas.focus();
+            window.dispatchEvent(make("keydown"));
+            setTimeout(() => window.dispatchEvent(make("keyup")), 100);
+        }
+
+        // The game's menu opens with Esc. Its menu bar runs along the top of the screen, so the page's bar
+        // tucks away while it's open (the tab brings it back).
+        document.getElementById("btn-menu").addEventListener("click", () => {
+            sendKey("Escape", "Escape", 27);
+            setToolbarHidden(true, false);
+        });
+
+        const controlsModal = document.getElementById("controls-modal");
+        document.getElementById("btn-controls").addEventListener("click", () => {
+            updateBackupStatus();
+            controlsModal.classList.add("open");
+        });
+        controlsModal.querySelector(".close-btn").addEventListener("click", () => controlsModal.classList.remove("open"));
+        controlsModal.addEventListener("click", (e) => {
+            if (e.target === controlsModal) controlsModal.classList.remove("open");
+        });
+
+        // ======================================================================
+        // Backups: a .zip of the game's data folder, the same format as the game's own
+        // Settings > General > Export / Import Data, so either can read the other's files.
+        // ======================================================================
+        const DATA_DIR = "/data";
+        const BACKUP_REMIND_DAYS = 7;
+        const DAY_MS = 24 * 60 * 60 * 1000;
+
+        const CRC_TABLE = (() => {
+            const table = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+                table[n] = c >>> 0;
+            }
+            return table;
+        })();
+
+        function crc32(bytes) {
+            let crc = 0xffffffff;
+            for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+            return (crc ^ 0xffffffff) >>> 0;
+        }
+
+        // A plain (uncompressed) zip; saves are small, so compression isn't worth it.
+        function makeZip(files) {
+            const encoder = new TextEncoder();
+            const now = new Date();
+            const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+            const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+            const chunks = [];
+            const central = [];
+            let offset = 0;
+            for (const file of files) {
+                const name = encoder.encode(file.name);
+                const crc = crc32(file.data);
+                const local = new DataView(new ArrayBuffer(30));
+                local.setUint32(0, 0x04034b50, true);
+                local.setUint16(4, 20, true);
+                local.setUint16(6, 0x0800, true); // UTF-8 names
+                local.setUint16(8, 0, true);      // stored
+                local.setUint16(10, dosTime, true);
+                local.setUint16(12, dosDate, true);
+                local.setUint32(14, crc, true);
+                local.setUint32(18, file.data.length, true);
+                local.setUint32(22, file.data.length, true);
+                local.setUint16(26, name.length, true);
+                chunks.push(new Uint8Array(local.buffer), name, file.data);
+
+                const entry = new DataView(new ArrayBuffer(46));
+                entry.setUint32(0, 0x02014b50, true);
+                entry.setUint16(4, 20, true);
+                entry.setUint16(6, 20, true);
+                entry.setUint16(8, 0x0800, true);
+                entry.setUint16(10, 0, true);
+                entry.setUint16(12, dosTime, true);
+                entry.setUint16(14, dosDate, true);
+                entry.setUint32(16, crc, true);
+                entry.setUint32(20, file.data.length, true);
+                entry.setUint32(24, file.data.length, true);
+                entry.setUint16(28, name.length, true);
+                entry.setUint32(42, offset, true);
+                central.push(new Uint8Array(entry.buffer), name);
+                offset += 30 + name.length + file.data.length;
+            }
+            const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+            const end = new DataView(new ArrayBuffer(22));
+            end.setUint32(0, 0x06054b50, true);
+            end.setUint16(8, files.length, true);
+            end.setUint16(10, files.length, true);
+            end.setUint32(12, centralSize, true);
+            end.setUint32(16, offset, true);
+            return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+        }
+
+        function listDataFiles(dir = DATA_DIR, prefix = "") {
+            const files = [];
+            for (const name of FS.readdir(dir)) {
+                if (name === "." || name === "..") continue;
+                const path = dir + "/" + name;
+                const relative = prefix + name;
+                if (FS.isDir(FS.stat(path).mode)) {
+                    files.push(...listDataFiles(path, relative + "/"));
+                } else {
+                    files.push({ name: relative, data: FS.readFile(path) });
+                }
+            }
+            return files;
+        }
+
+        function getLastBackup() {
+            try { return Number(localStorage.getItem("shipweb_last_backup")) || 0; } catch (e) { return 0; }
+        }
+
+        function hasSaveData() {
+            try {
+                return typeof FS !== "undefined" &&
+                    FS.readdir(DATA_DIR + "/Save").some((name) => name !== "." && name !== "..");
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function describeLastBackup() {
+            const last = getLastBackup();
+            if (!last) return "never";
+            const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+            const startOfThen = new Date(last); startOfThen.setHours(0, 0, 0, 0);
+            const days = Math.round((startOfToday - startOfThen) / DAY_MS);
+            if (days <= 0) return "today";
+            if (days === 1) return "yesterday";
+            return days + " days ago";
+        }
+
+        function isBackupDue() {
+            if (!hasSaveData()) return false;
+            const last = getLastBackup();
+            return !last || Date.now() - last >= BACKUP_REMIND_DAYS * DAY_MS;
+        }
+
+        function updateBackupStatus() {
+            document.getElementById("last-backup-info").textContent = "Last backup: " + describeLastBackup();
+            toolbar.classList.toggle("backup-due", isBackupDue());
+        }
+
+        function markBackedUp() {
+            try { localStorage.setItem("shipweb_last_backup", String(Date.now())); } catch (e) {}
+            hideBackupNudge();
+            updateBackupStatus();
+        }
+
+        function backupData() {
+            let files;
+            try {
+                files = listDataFiles();
+            } catch (e) {
+                alert("Couldn't read the game's data to back it up.");
+                return;
+            }
+            if (!files.length) {
+                alert("There's nothing to back up yet. Play until the game saves, then try again.");
+                return;
+            }
+            const date = new Date().toISOString().slice(0, 10);
+            const fileName = "shipweb-data-" + date + ".zip";
+            const zip = makeZip(files);
+
+            const download = () => {
+                const url = URL.createObjectURL(zip);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+                markBackedUp();
+            };
+
+            // iPhone/iPad: a download opens a full-screen preview that takes over the game (and iOS audio can come
+            // back choppy). The share sheet slides up over the game instead, with "Save to Files", AirDrop, etc.
+            if (isAppleMobile && navigator.share && navigator.canShare) {
+                const file = new File([zip], fileName, { type: "application/zip" });
+                let canShareFile = false;
+                try { canShareFile = navigator.canShare({ files: [file] }); } catch (e) {}
+                if (canShareFile) {
+                    navigator.share({ files: [file], title: "ShipWeb backup" })
+                        .then(markBackedUp)
+                        .catch((err) => {
+                            if (!err || err.name !== "AbortError") download();
+                        });
+                    return;
+                }
+            }
+            download();
+        }
+
+        document.getElementById("btn-backup").addEventListener("click", backupData);
+
+        // Load backup: same steps as the game's own Import Data
+        const backupFileInput = document.getElementById("backup-file");
+        document.getElementById("btn-load-backup").addEventListener("click", () => backupFileInput.click());
+        backupFileInput.addEventListener("change", async () => {
+            const file = backupFileInput.files[0];
+            backupFileInput.value = "";
+            if (!file) return;
+            // confirm()/alert() block the page, which would leave the audio looping: pause it meanwhile.
+            const audio = Module.SDL2 && Module.SDL2.audioContext;
+            const audioWasRunning = audio && audio.state === "running";
+            if (audioWasRunning) await audio.suspend();
+            const resumeAudio = () => audioWasRunning && audio.resume();
+
+            if (!confirm("Loading \"" + file.name + "\" replaces the saves and settings it contains, then reloads " +
+                         "the game. Continue?")) {
+                resumeAudio();
+                return;
+            }
+            const importZip = typeof _ShipWeb_ImportZip === "function" ? _ShipWeb_ImportZip : Module._ShipWeb_ImportZip;
+            const zipPath = "/tmp/shipweb-import.zip";
+            let imported = -1;
+            try {
+                FS.writeFile(zipPath, new Uint8Array(await file.arrayBuffer()));
+                imported = importZip();
+                FS.unlink(zipPath);
+            } catch (e) {
+                imported = -1;
+            }
+            if (imported < 0) {
+                alert("\"" + file.name + "\" isn't a valid ShipWeb backup. Nothing was changed.");
+                resumeAudio();
+                return;
+            }
+            // Make sure the loaded files reach the browser's storage before reloading.
+            shipSaveData(() => location.reload());
+        });
+
+        // Backup reminder: at most once a day, a few seconds after the game starts
+        const backupNudge = document.getElementById("backup-nudge");
+        let backupNudgeTimer = null;
+
+        function hideBackupNudge() {
+            clearTimeout(backupNudgeTimer);
+            backupNudge.classList.remove("show");
+        }
+
+        function maybeShowBackupNudge() {
+            updateBackupStatus();
+            if (!isBackupDue()) return;
+            const today = new Date().toDateString();
+            try {
+                if (localStorage.getItem("shipweb_backup_nudge_day") === today) return;
+                localStorage.setItem("shipweb_backup_nudge_day", today);
+            } catch (e) {}
+            backupNudge.textContent = getLastBackup()
+                ? "Last backup: " + describeLastBackup() + ". Tap to back up now"
+                : "No backup yet. Tap to back up your saves";
+            backupNudge.classList.add("show");
+            backupNudgeTimer = setTimeout(hideBackupNudge, 8000);
+        }
+
+        backupNudge.addEventListener("click", backupData);
+
+        // ======================================================================
+        // Keep the screen awake while playing
+        // ======================================================================
+        let wakeLock = null;
+        function requestWakeLock() {
+            if (wakeLock || !("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+            navigator.wakeLock.request("screen").then((lock) => {
+                wakeLock = lock;
+                lock.addEventListener("release", () => { wakeLock = null; });
+            }).catch(() => {});
+        }
+        for (const type of ["pointerdown", "keydown", "gamepadconnected"]) {
+            window.addEventListener(type, requestWakeLock, true);
+        }
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") requestWakeLock();
+        });
+
+        // ======================================================================
+        // Touch controls: layout editor (move, size, opacity, dead zone, floating, D-pad)
+        // ======================================================================
+        const touchControls = document.getElementById("touch-controls");
+        const controls = document.querySelectorAll(".touch-button");
+        const editBtn = document.getElementById("edit-layout-btn");
+        const resetBtn = document.getElementById("reset-layout-btn");
+        let isEditMode = false;
+
+        let touchStyle = { size: 100, opacity: 100, sizes: {}, floating: false, deadzone: 0, dpad: false };
+        const sizeSlider = document.getElementById("touch-size");
+        const sizeValue = document.getElementById("touch-size-value");
+        const opacitySlider = document.getElementById("touch-opacity");
+        const opacityValue = document.getElementById("touch-opacity-value");
+        const deadzoneSlider = document.getElementById("touch-deadzone");
+        const deadzoneValue = document.getElementById("touch-deadzone-value");
+        const floatingToggle = document.getElementById("touch-floating");
+        const dpadToggle = document.getElementById("touch-dpad");
+        const selectionName = document.getElementById("layout-selection-name");
+        const selectAllBtn = document.getElementById("layout-select-all");
+        const joystickContainer = document.getElementById("joystick-container");
+        const joystickBase = document.getElementById("joystick-base");
+        const joystickKnob = document.getElementById("joystick-knob");
+        let selectedControl = null;
+        let floatOffset = { x: 0, y: 0 };
+
+        const CONTROL_NAMES = {
+            "joystick-container": "Joystick", "touch-a": "A button", "touch-b": "B button",
+            "touch-z": "Z button", "touch-r": "R button", "touch-l": "L button", "touch-start": "Start button",
+            "touch-c-up": "C Up", "touch-c-down": "C Down", "touch-c-left": "C Left", "touch-c-right": "C Right",
+            "dpad": "D-pad",
+        };
+
+        function getControlScale(control) {
+            const own = touchStyle.sizes[control.id] || 100;
+            return (touchStyle.size / 100) * (own / 100);
+        }
+
+        function applyControlTransform(control) {
+            const x = parseFloat(control.dataset.layoutX) || 0;
+            const y = parseFloat(control.dataset.layoutY) || 0;
+            const float = control === joystickContainer ? ` translate(${floatOffset.x}px, ${floatOffset.y}px)` : "";
+            control.style.transform = `translate(${x}vw, ${y}vh)${float} scale(${getControlScale(control)})`;
+        }
+
+        function applyTouchStyle() {
+            controls.forEach((control) => {
+                applyControlTransform(control);
+                control.style.opacity = touchStyle.opacity / 100;
+            });
+            const shownSize = selectedControl ? (touchStyle.sizes[selectedControl.id] || 100) : touchStyle.size;
+            sizeSlider.value = shownSize;
+            sizeValue.textContent = shownSize + "%";
+            opacitySlider.value = touchStyle.opacity;
+            opacityValue.textContent = touchStyle.opacity + "%";
+            deadzoneSlider.value = touchStyle.deadzone;
+            deadzoneValue.textContent = touchStyle.deadzone + "%";
+            floatingToggle.checked = touchStyle.floating;
+            dpadToggle.checked = touchStyle.dpad;
+            document.body.classList.toggle("floating-joystick", touchStyle.floating);
+            document.body.classList.toggle("show-dpad", touchStyle.dpad);
+            joystickBase.style.setProperty("--deadzone", touchStyle.deadzone / 100);
+            joystickBase.classList.toggle("has-deadzone", touchStyle.deadzone > 0);
+        }
+
+        function selectControl(control) {
+            if (selectedControl) selectedControl.classList.remove("layout-selected");
+            selectedControl = control;
+            if (control) control.classList.add("layout-selected");
+            selectionName.textContent = control ? CONTROL_NAMES[control.id] || "Button" : "All buttons";
+            selectAllBtn.style.visibility = control ? "visible" : "hidden";
+            applyTouchStyle();
+        }
+
+        function saveTouchStyle() {
+            try { localStorage.setItem("shipweb_touch_style", JSON.stringify(touchStyle)); } catch (e) {}
+        }
+
+        function loadTouchStyle() {
+            try {
+                const saved = JSON.parse(localStorage.getItem("shipweb_touch_style"));
+                if (!saved) return;
+                const num = (v, min, max, fallback) => (Number(v) >= min && Number(v) <= max ? Number(v) : fallback);
+                touchStyle.size = num(saved.size, 50, 150, 100);
+                touchStyle.opacity = num(saved.opacity, 10, 100, 100);
+                touchStyle.deadzone = num(saved.deadzone, 0, 50, 0);
+                touchStyle.floating = saved.floating === true;
+                touchStyle.dpad = saved.dpad === true;
+                if (saved.sizes && typeof saved.sizes === "object") {
+                    for (const id in saved.sizes) {
+                        const own = Number(saved.sizes[id]);
+                        if (CONTROL_NAMES[id] && own >= 50 && own <= 150) touchStyle.sizes[id] = own;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveLayout() {
+            const layout = {};
+            controls.forEach((control) => {
+                layout[control.id] = {
+                    x: parseFloat(control.dataset.layoutX) || 0,
+                    y: parseFloat(control.dataset.layoutY) || 0,
+                };
+            });
+            try { localStorage.setItem("shipweb_touch_layout", JSON.stringify(layout)); } catch (e) {}
+        }
+
+        function loadLayout() {
+            try {
+                const layout = JSON.parse(localStorage.getItem("shipweb_touch_layout"));
+                if (!layout) return;
+                controls.forEach((control) => {
+                    if (layout[control.id]) {
+                        control.dataset.layoutX = Number(layout[control.id].x) || 0;
+                        control.dataset.layoutY = Number(layout[control.id].y) || 0;
+                    }
+                });
+            } catch (e) {}
+        }
+
+        sizeSlider.addEventListener("input", () => {
+            const value = Number(sizeSlider.value);
+            if (selectedControl) {
+                if (value === 100) delete touchStyle.sizes[selectedControl.id];
+                else touchStyle.sizes[selectedControl.id] = value;
+            } else {
+                touchStyle.size = value;
+            }
+            applyTouchStyle();
+            saveTouchStyle();
+        });
+        opacitySlider.addEventListener("input", () => {
+            touchStyle.opacity = Number(opacitySlider.value);
+            applyTouchStyle();
+            saveTouchStyle();
+        });
+        deadzoneSlider.addEventListener("input", () => {
+            touchStyle.deadzone = Number(deadzoneSlider.value);
+            applyTouchStyle();
+            saveTouchStyle();
+        });
+        floatingToggle.addEventListener("change", () => {
+            touchStyle.floating = floatingToggle.checked;
+            applyTouchStyle();
+            saveTouchStyle();
+        });
+        dpadToggle.addEventListener("change", () => {
+            touchStyle.dpad = dpadToggle.checked;
+            applyTouchStyle();
+            saveTouchStyle();
+        });
+        selectAllBtn.addEventListener("click", () => selectControl(null));
+
+        function playAnimation(el, className) {
+            el.classList.remove(className);
+            void el.offsetWidth;
+            el.classList.add(className);
+            el.addEventListener("animationend", () => el.classList.remove(className), { once: true });
+        }
+
+        function setEditMode(enabled) {
+            isEditMode = enabled;
+            document.body.classList.toggle("edit-mode-active", isEditMode);
+            if (isEditMode) {
+                releaseAllTouchInput();
+            } else {
+                activeControl = null;
+                selectControl(null);
+                saveLayout();
+            }
+        }
+
+        editBtn.addEventListener("click", () => {
+            playAnimation(editBtn, "bump");
+            setEditMode(!isEditMode);
+        });
+
+        resetBtn.addEventListener("click", () => {
+            if (!isEditMode) return;
+            playAnimation(resetBtn, "spin");
+            setTimeout(() => {
+                if (confirm("Reset the touch controls to their default positions, size, opacity and settings?")) {
+                    try {
+                        localStorage.removeItem("shipweb_touch_layout");
+                        localStorage.removeItem("shipweb_touch_style");
+                    } catch (e) {}
+                    controls.forEach((control) => {
+                        delete control.dataset.layoutX;
+                        delete control.dataset.layoutY;
+                    });
+                    touchStyle = { size: 100, opacity: 100, sizes: {}, floating: false, deadzone: 0, dpad: false };
+                    selectControl(null);
+                }
+            }, 350);
+        });
+
+        // Dragging in edit mode (a tap without dragging selects the button)
+        let activeControl = null;
+        let startX, startY, initialX, initialY, dragMoved;
+        controls.forEach((control) => {
+            control.addEventListener("pointerdown", (e) => {
+                if (!isEditMode) return;
+                activeControl = control;
+                startX = e.clientX;
+                startY = e.clientY;
+                dragMoved = false;
+                initialX = parseFloat(control.dataset.layoutX) || 0;
+                initialY = parseFloat(control.dataset.layoutY) || 0;
+                control.setPointerCapture(e.pointerId);
+            });
+            control.addEventListener("pointermove", (e) => {
+                if (!isEditMode || activeControl !== control) return;
+                if (!dragMoved && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
+                dragMoved = true;
+                control.dataset.layoutX = initialX + ((e.clientX - startX) / window.innerWidth) * 100;
+                control.dataset.layoutY = initialY + ((e.clientY - startY) / window.innerHeight) * 100;
+                applyControlTransform(control);
+            });
+            const finishDrag = (e) => {
+                if (activeControl !== control) return;
+                activeControl = null;
+                if (e.type === "pointerup" && !dragMoved && isEditMode) {
+                    selectControl(selectedControl === control ? null : control);
+                }
+            };
+            control.addEventListener("pointerup", finishDrag);
+            control.addEventListener("pointercancel", finishDrag);
+        });
+
+        // ======================================================================
+        // Touch controls: buttons and joystick
+        // ======================================================================
+        const heldInputs = {};     // input -> how many fingers/mouse are holding it
+        let fingerOnButton = {};   // touch identifier -> input that finger is pressing
+
+        function setButtonPressed(input, pressed) {
+            document.querySelectorAll('.t-btn[data-input="' + input + '"]').forEach((btn) => {
+                btn.classList.toggle("pressed", pressed);
+            });
+        }
+
+        function pressInput(input) {
+            heldInputs[input] = (heldInputs[input] || 0) + 1;
+            if (heldInputs[input] === 1) {
+                setButtonPressed(input, true);
+                setVpadInput(input, true);
+            }
+        }
+
+        function releaseInput(input) {
+            if (!heldInputs[input]) return;
+            heldInputs[input]--;
+            if (heldInputs[input] === 0) {
+                delete heldInputs[input];
+                setButtonPressed(input, false);
+                setVpadInput(input, false);
+            }
+        }
+
+        function inputAt(x, y) {
+            const el = document.elementFromPoint(x, y);
+            const btn = el && el.closest ? el.closest(".t-btn") : null;
+            return btn ? btn.dataset.input : null;
+        }
+
+        // Each finger is tracked on its own: sliding from one button onto another releases the first and
+        // presses the second, like on a real pad.
+        document.querySelectorAll(".t-btn").forEach((btn) => {
+            const input = btn.dataset.input;
+            let mouseHeld = false;
+            btn.addEventListener("touchstart", (e) => {
+                e.preventDefault();
+                if (isEditMode) return;
+                for (const t of e.changedTouches) {
+                    if (fingerOnButton[t.identifier]) continue;
+                    fingerOnButton[t.identifier] = input;
+                    pressInput(input);
+                }
+            }, { passive: false });
+            btn.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                if (isEditMode || mouseHeld) return;
+                mouseHeld = true;
+                pressInput(input);
+            });
+            const mouseRelease = (e) => {
+                if (!mouseHeld) return;
+                e.preventDefault();
+                mouseHeld = false;
+                releaseInput(input);
+            };
+            btn.addEventListener("mouseup", mouseRelease);
+            btn.addEventListener("mouseleave", mouseRelease);
+        });
+
+        document.addEventListener("touchmove", (e) => {
+            for (const t of e.changedTouches) {
+                const current = fingerOnButton[t.identifier];
+                if (!current) continue;
+                const under = inputAt(t.clientX, t.clientY);
+                if (!under || under === current) continue; // off all buttons: keep holding the last one
+                fingerOnButton[t.identifier] = under;
+                pressInput(under);
+                releaseInput(current);
+            }
+        }, { passive: false });
+
+        function fingerLifted(e) {
+            for (const t of e.changedTouches) {
+                const input = fingerOnButton[t.identifier];
+                if (!input) continue;
+                delete fingerOnButton[t.identifier];
+                releaseInput(input);
+            }
+        }
+        document.addEventListener("touchend", fingerLifted);
+        document.addEventListener("touchcancel", fingerLifted); // iPhone cancels touches on notifications/gestures
+
+        // Joystick (analog, through the virtual controller's left stick)
+        let isDraggingJoystick = false;
+        let joystickPointerId = null;
+
+        function updateJoystick(clientX, clientY) {
+            const rect = joystickBase.getBoundingClientRect();
+            let dx = clientX - (rect.left + rect.width / 2);
+            let dy = clientY - (rect.top + rect.height / 2);
+            let distance = Math.hypot(dx, dy);
+            const maxRadius = rect.width / 2;
+            if (distance > maxRadius) {
+                dx = (dx / distance) * maxRadius;
+                dy = (dy / distance) * maxRadius;
+                distance = maxRadius;
+            }
+            const scale = getControlScale(joystickContainer);
+            joystickKnob.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
+
+            // Dead zone: small tilts send nothing; past it, movement starts smoothly from zero
+            const deadzone = touchStyle.deadzone / 100;
+            const tilt = distance / maxRadius;
+            if (tilt <= deadzone || distance === 0) {
+                setVpadStick(0, 0);
+            } else {
+                const strength = ((tilt - deadzone) / (1 - deadzone)) * STICK_MAX;
+                setVpadStick((dx / distance) * strength, (dy / distance) * strength);
+            }
+        }
+
+        function resetJoystick() {
+            isDraggingJoystick = false;
+            joystickPointerId = null;
+            joystickKnob.style.transform = "translate(0px, 0px)";
+            joystickBase.classList.remove("active");
+            if (floatOffset.x || floatOffset.y) {
+                floatOffset = { x: 0, y: 0 };
+                applyControlTransform(joystickContainer);
+            }
+            setVpadStick(0, 0);
+        }
+
+        function startJoystick(e) {
+            e.preventDefault();
+            if (isEditMode) return;
+            isDraggingJoystick = true;
+            joystickBase.classList.add("active");
+            const point = e.changedTouches ? e.changedTouches[0] : e;
+            if (e.changedTouches) joystickPointerId = e.changedTouches[0].identifier;
+            updateJoystick(point.clientX, point.clientY);
+        }
+
+        function moveJoystick(e) {
+            if (!isDraggingJoystick) return;
+            e.preventDefault();
+            let point = e;
+            if (e.changedTouches) {
+                point = Array.from(e.touches).find((t) => t.identifier === joystickPointerId);
+                if (!point) return;
+            }
+            updateJoystick(point.clientX, point.clientY);
+        }
+
+        function endJoystick(e) {
+            if (!isDraggingJoystick) return;
+            if (e.changedTouches && !Array.from(e.changedTouches).some((t) => t.identifier === joystickPointerId)) return;
+            resetJoystick();
+        }
+
+        joystickBase.addEventListener("touchstart", startJoystick, { passive: false });
+        joystickBase.addEventListener("mousedown", startJoystick);
+        document.addEventListener("touchmove", moveJoystick, { passive: false });
+        document.addEventListener("mousemove", moveJoystick);
+        document.addEventListener("touchend", endJoystick);
+        document.addEventListener("touchcancel", endJoystick);
+        document.addEventListener("mouseup", endJoystick);
+
+        // Floating joystick: touching the empty left side puts the stick under the thumb
+        document.getElementById("joystick-zone").addEventListener("touchstart", (e) => {
+            e.preventDefault();
+            if (!touchStyle.floating || isEditMode || isDraggingJoystick) return;
+            const t = e.changedTouches[0];
+            floatOffset = { x: 0, y: 0 };
+            applyControlTransform(joystickContainer);
+            const home = joystickContainer.getBoundingClientRect();
+            floatOffset = { x: t.clientX - (home.left + home.width / 2), y: t.clientY - (home.top + home.height / 2) };
+            applyControlTransform(joystickContainer);
+            startJoystick(e);
+        }, { passive: false });
+
+        // Let go of everything if the phone interrupts (notification, app switch) so nothing stays held
+        function releaseAllTouchInput() {
+            for (const input in heldInputs) {
+                heldInputs[input] = 1;
+                releaseInput(input);
+            }
+            fingerOnButton = {};
+            resetJoystick();
+        }
+        window.addEventListener("blur", releaseAllTouchInput);
+        window.addEventListener("pagehide", releaseAllTouchInput);
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "hidden") releaseAllTouchInput();
+        });
+
+        // ======================================================================
+        // Showing / hiding the touch controls
+        // ======================================================================
+        let touchAutoHidden = false; // hidden because a real controller connected
+
+        function isTouchControlsVisible() {
+            return touchControls.classList.contains("visible");
+        }
+
+        function setTouchControlsVisible(visible) {
+            if (!visible) {
+                if (isEditMode) setEditMode(false);
+                releaseAllTouchInput();
+            }
+            touchControls.classList.toggle("visible", visible);
+            setVpadEnabled(visible);
+        }
+
+        // "toggle touch": the player's choice wins over the automatic hiding
+        document.getElementById("btn-touch").addEventListener("click", () => {
+            touchAutoHidden = false;
+            setTouchControlsVisible(!isTouchControlsVisible());
+        });
+
+        // A real controller hides the touch buttons; unplugging it brings them back
+        window.addEventListener("gamepadconnected", (e) => {
+            if (e.gamepad === vpad) return;
+            if (isTouchControlsVisible()) {
+                touchAutoHidden = true;
+                setTouchControlsVisible(false);
+            }
+        });
+        window.addEventListener("gamepaddisconnected", (e) => {
+            if (e.gamepad === vpad) return;
+            setTimeout(() => {
+                if (touchAutoHidden && !hasRealGamepad()) {
+                    touchAutoHidden = false;
+                    setTouchControlsVisible(true);
+                }
+            }, 0);
+        });
+
+        loadLayout();
+        loadTouchStyle();
+        selectControl(null);
+        setTouchControlsVisible(isTouchDevice);
+    </script>
+    {{{ SCRIPT }}}
+</body>
+</html>
